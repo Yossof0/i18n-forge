@@ -2,6 +2,7 @@
 import path from "node:path";
 import { Command } from "commander";
 import pc from "picocolors";
+import { DEFAULT_INIT_TARGETS, scaffoldConfig } from "./commands/init.js";
 import {
   DEFAULT_CONFIG_FILE,
   loadConfigFile,
@@ -10,6 +11,7 @@ import {
 } from "./config.js";
 import { extractStrings } from "./extractor/ast-extractor.js";
 import { createProvider } from "./providers/index.js";
+import { pruneLocales } from "./translator/prune.js";
 import { translateLocales } from "./translator/translator.js";
 import { loadEnvFile } from "./utils/env.js";
 import { readFlatJson, writeNestedJson } from "./utils/json.js";
@@ -30,6 +32,7 @@ interface CliRawOptions {
   baseUrl?: string;
   batchSize?: string;
   force?: boolean;
+  prune?: boolean;
   dryRun?: boolean;
 }
 
@@ -41,6 +44,28 @@ program
   .version("1.0.0")
   .option("-c, --config <path>", `Path to config file (default: ${DEFAULT_CONFIG_FILE})`)
   .option("--env-file <path>", "Path to .env file (default: .env)");
+
+program
+  .command("init")
+  .description(`Scaffold a ${DEFAULT_CONFIG_FILE} configuration file`)
+  .option("-i, --include <globs...>", "Source file globs (default: src/**/*.{ts,tsx})")
+  .option("-o, --locales-dir <dir>", "Locales directory (default: src/locales)")
+  .option("-s, --source <locale>", "Source locale code (default: en)")
+  .option(
+    "-t, --targets <locales...>",
+    `Target locale codes (default: ${DEFAULT_INIT_TARGETS.join(" ")})`
+  )
+  .option("-p, --provider <name>", "LLM provider: gemini | openai | ollama (default: gemini)")
+  .option("-m, --model <model>", "Default model override for provider")
+  .option("--base-url <url>", "Custom API base URL (OpenAI-compatible / Ollama)")
+  .option("--batch-size <n>", "Keys per LLM call (default: 40)")
+  .option("--import-from <pkg>", "i18n hook package (default: react-i18next)")
+  .option("--t-import-from <pkg>", "Standalone t() package for .ts files (default: i18next)")
+  .option("-f, --force", "Overwrite an existing config file")
+  .option("--dry-run", "Preview generated config without writing file")
+  .action(async (_opts, cmd: Command) => {
+    await runInit(cmd.optsWithGlobals<CliRawOptions>());
+  });
 
 program
   .command("extract")
@@ -67,6 +92,7 @@ program
   .option("--base-url <url>", "Custom API base URL (OpenAI-compatible / Ollama)")
   .option("--batch-size <n>", "Keys per LLM call (default: 40)")
   .option("-f, --force", "Re-translate all keys, overwriting existing target translations")
+  .option("--prune", "Remove stale keys from target locales missing from source JSON")
   .option("--dry-run", "Run translations and preview output without writing files")
   .action(async (_opts, cmd: Command) => {
     const resolved = await prepareConfig(cmd.optsWithGlobals<CliRawOptions>());
@@ -88,6 +114,7 @@ program
   .option("--import-from <pkg>", "i18n hook package (default: react-i18next)")
   .option("--t-import-from <pkg>", "Standalone t() package for .ts files (default: i18next)")
   .option("-f, --force", "Re-translate all keys, overwriting existing target translations")
+  .option("--prune", "Remove stale keys from target locales missing from source JSON")
   .option("--dry-run", "Preview without writing files")
   .action(async (_opts, cmd: Command) => {
     const resolved = await prepareConfig(cmd.optsWithGlobals<CliRawOptions>());
@@ -152,8 +179,49 @@ async function prepareConfig(rawOpts: CliRawOptions): Promise<ResolvedConfig> {
     baseUrl: rawOpts.baseUrl,
     batchSize: parseBatchSize(rawOpts.batchSize),
     force: rawOpts.force,
+    prune: rawOpts.prune,
     dryRun: rawOpts.dryRun,
   });
+}
+
+async function runInit(rawOpts: CliRawOptions): Promise<void> {
+  const result = await scaffoldConfig({
+    configPath: rawOpts.config,
+    include: rawOpts.include,
+    localesDir: rawOpts.localesDir,
+    sourceLocale: rawOpts.source,
+    targets: rawOpts.targets,
+    provider: rawOpts.provider,
+    model: rawOpts.model,
+    baseUrl: rawOpts.baseUrl,
+    batchSize: parseBatchSize(rawOpts.batchSize),
+    i18nImportFrom: rawOpts.importFrom,
+    i18nTImportFrom: rawOpts.tImportFrom,
+    force: rawOpts.force,
+    dryRun: rawOpts.dryRun,
+  });
+
+  const relPath = formatRelative(result.path);
+
+  if (rawOpts.dryRun) {
+    const verb = result.overwrote ? "Would overwrite" : "Would create";
+    console.log(pc.yellow(`[dry-run] ${verb} ${relPath}:`));
+    console.log(result.content.trimEnd());
+    return;
+  }
+
+  const verb = result.overwrote ? "Overwrote" : "Created";
+  console.log(pc.green(`✓ ${verb} ${relPath}`));
+  console.log();
+  console.log(pc.dim("Next steps:"));
+  if (result.config.provider === "gemini") {
+    console.log(pc.dim("  1. Add GEMINI_API_KEY=... to .env (or export it in your shell)"));
+  } else if (result.config.provider === "openai") {
+    console.log(pc.dim("  1. Add OPENAI_API_KEY=... to .env (or export it in your shell)"));
+  } else {
+    console.log(pc.dim("  1. Make sure Ollama is running locally (no API key required)"));
+  }
+  console.log(pc.dim("  2. Run: i18n-forge run --dry-run"));
 }
 
 async function runExtract(resolved: ResolvedConfig): Promise<void> {
@@ -246,6 +314,45 @@ async function runTranslate(resolved: ResolvedConfig): Promise<void> {
           `✓ ${res.locale}: ${res.translatedCount} translated, ${res.skippedCount} already up-to-date`
         )
       );
+    }
+  }
+
+  if (resolved.prune) {
+    const pruneResults = await pruneLocales({
+      localesDir: resolved.extract.localesDir,
+      sourceLocale: resolved.extract.sourceLocale,
+      targetLocales: resolved.targets,
+      dryRun: resolved.extract.dryRun,
+    });
+
+    for (const res of pruneResults) {
+      if (!res.existed) continue;
+      if (res.prunedCount === 0) {
+        console.log(pc.dim(`  ${res.locale}: no stale keys to prune`));
+        continue;
+      }
+
+      if (resolved.extract.dryRun) {
+        console.log(
+          pc.yellow(
+            `[dry-run] ${res.locale}: would prune ${res.prunedCount} stale key(s)`
+          )
+        );
+      } else {
+        console.log(
+          pc.green(`✓ ${res.locale}: pruned ${res.prunedCount} stale key(s)`)
+        );
+      }
+
+      const shown = res.pruned.slice(0, MAX_PREVIEW_LINES);
+      for (const item of shown) {
+        console.log(`    ${pc.red("-")} ${pc.dim(item.key)}: "${item.value}"`);
+      }
+      if (res.pruned.length > MAX_PREVIEW_LINES) {
+        console.log(
+          pc.dim(`    ... and ${res.pruned.length - MAX_PREVIEW_LINES} more`)
+        );
+      }
     }
   }
 }

@@ -40,6 +40,8 @@ export interface ForgeFileConfig extends Partial<ForgeConfig> {
   batchSize?: number;
   /** Re-translate all source keys by default */
   force?: boolean;
+  /** Remove stale keys from target locales missing from source */
+  prune?: boolean;
 }
 
 export interface LoadedConfigFile {
@@ -56,6 +58,7 @@ export interface ResolvedConfig {
   baseUrl?: string;
   batchSize: number;
   force: boolean;
+  prune: boolean;
 }
 
 export const DEFAULT_CONFIG: ForgeConfig = {
@@ -107,6 +110,7 @@ const KNOWN_CONFIG_KEYS = new Set<string>([
   "baseUrl",
   "batchSize",
   "force",
+  "prune",
 ]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -184,6 +188,7 @@ function validateFileConfig(raw: Record<string, unknown>, source: string): Forge
     cfg.batchSize = assertPositiveInt(raw.batchSize, "batchSize", source);
   }
   if ("force" in raw) cfg.force = assertBoolean(raw.force, "force", source);
+  if ("prune" in raw) cfg.prune = assertBoolean(raw.prune, "prune", source);
 
   return cfg;
 }
@@ -235,7 +240,7 @@ export async function loadConfigFile(
 
 export function resolveConfig(
   fileConfig: ForgeFileConfig,
-  cliOverrides: ForgeFileConfig & { provider?: string }
+  cliOverrides: Omit<ForgeFileConfig, "provider"> & { provider?: string }
 ): ResolvedConfig {
   const provider =
     cliOverrides.provider !== undefined
@@ -271,5 +276,6 @@ export function resolveConfig(
     baseUrl: cliOverrides.baseUrl ?? fileConfig.baseUrl,
     batchSize: cliOverrides.batchSize ?? fileConfig.batchSize ?? DEFAULT_BATCH_SIZE,
     force: cliOverrides.force ?? fileConfig.force ?? false,
+    prune: cliOverrides.prune ?? fileConfig.prune ?? false,
   };
 }
