@@ -5,7 +5,7 @@
   "license":"MIT",
   "files": ["dist", "skills"],
   "bin": {
-    "i18n-forge": "./dist/cli.js"
+    "i18n-forge": "/dist/cli.js"
   },
   "scripts": {
     "build": "tsc",
