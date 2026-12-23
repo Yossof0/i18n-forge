@@ -1,4 +1,4 @@
-export type ProviderName = 'gemini' | 'openai' | 'ollama';
+export type ProviderName = "gemini" | "openai" | "ollama";
 
 export interface ForgeConfig {
   /** Glob pattern(s) for source files */
@@ -9,28 +9,45 @@ export interface ForgeConfig {
   sourceLocale: string;
   /** JSX attributes considered user-facing UI text */
   uiAttributes: string[];
-  /** Import source for useTranslation hook */
+  /** Call expressions whose first arg (and options object) contain UI text */
+  uiCallFunctions: string[];
+  /** Import source for useTranslation hook (used inside React components) */
   i18nImportFrom: string;
+  /** Import source for standalone t() (used in non-JSX .ts files or module scope) */
+  i18nTImportFrom: string;
   /** Preview changes without writing files */
   dryRun: boolean;
 }
 
 export const DEFAULT_CONFIG: ForgeConfig = {
-  include: ['src/**/*.{ts,tsx}', '!**/*.test.{ts,tsx}', '!**/*.spec.{ts,tsx}'],
-  localesDir: 'src/locales',
-  sourceLocale: 'en',
+  include: ["src/**/*.{ts,tsx}", "!**/*.test.{ts,tsx}", "!**/*.spec.{ts,tsx}"],
+  localesDir: "src/locales",
+  sourceLocale: "en",
   uiAttributes: [
-    'title',
-    'alt',
-    'placeholder',
-    'aria-label',
-    'aria-description',
-    'aria-placeholder',
-    'label',
-    'helperText',
-    'tooltip',
-    'description',
+    "title",
+    "alt",
+    "placeholder",
+    "aria-label",
+    "aria-description",
+    "aria-placeholder",
+    "label",
+    "helperText",
+    "tooltip",
+    "description",
   ],
-  i18nImportFrom: 'react-i18next',
+  uiCallFunctions: [
+    "toast",
+    "toast.success",
+    "toast.error",
+    "toast.warning",
+    "toast.info",
+    "toast.loading",
+    "toast.message",
+    "alert",
+    "confirm",
+    "prompt",
+  ],
+  i18nImportFrom: "react-i18next",
+  i18nTImportFrom: "i18next",
   dryRun: false,
 };
