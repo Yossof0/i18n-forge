@@ -29,7 +29,7 @@ Use `i18n-forge` to automate TypeScript/React internationalization with AST rewr
 
 4. **Review & verify output**
    - Inspect generated source and target locale JSON files:
-     - Verify every `{{placeholder}}` variable in source strings is preserved verbatim in every target locale (if a model translated or dropped a placeholder like `{{name}}`, fix it manually or re-run that key).
+     - `i18n-forge` automatically validates every `{{placeholder}}` variable during translation (order-independent, exact counts); mismatched keys keep their previous translation (on `--force`) or fall back to source text and print a warning. Spot-check and retry any flagged keys.
      - Check `.ts` files for module-level `t(...)` calls (e.g., `export const schema = z.object(...)`). If the app switches languages at runtime without reloading, recommend wrapping those schemas in a factory function `() => z.object(...)`.
    - Run the host project's typecheck/test/build scripts if available to confirm modified imports and `t()` calls compile cleanly.
 
@@ -37,8 +37,8 @@ Use `i18n-forge` to automate TypeScript/React internationalization with AST rewr
 
 - **Never** write API keys into `i18n-forge.config.json`, source files, or git commits. Keys belong in `.env` (gitignored) or shell env vars (`GEMINI_API_KEY`, `OPENAI_API_KEY`; Ollama requires no key and uses `OLLAMA_HOST` or `http://localhost:11434`).
 - **Never** echo secret values when inspecting `.env` or debugging errors.
-- **Avoid** leaving blank uncommented lines like `GEMINI_API_KEY=` in `.env` (currently counted as loaded); comment them out (`# GEMINI_API_KEY=`) or delete them.
-- **Expect** `translate --prune` to initialize the configured provider even when `0` keys need translating; make sure an API key is set or Ollama is running before pruning.
+- **Blank `.env` entries** like `GEMINI_API_KEY=` or `KEY=""` are automatically skipped and do not override shell variables or count toward loaded keys.
+- **Offline `translate --prune`:** The LLM provider is initialized lazily — when `0` keys need translating (e.g., running `--prune` in CI against up-to-date locales), no API key or running Ollama instance is required (passing `--force` with non-empty source JSON still initializes the provider).
 - **Respect precedence** (highest → lowest):
   1. CLI flags / shell environment variables
   2. `i18n-forge.config.json` / `.env`
