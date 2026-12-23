@@ -401,8 +401,27 @@ You are free to use, copy, modify, merge, publish, distribute, sublicense, and s
 > See the full text in [`LICENSE`](./LICENSE).
 
 ---
+---
+
+## ⭐ Support `i18n-forge`
+
+If `i18n-forge` saved you from hunting down hardcoded strings or translating JSON files by hand, a quick **star on GitHub** goes a long way:
+
+- 🚀 **Boosts discoverability** — helps more TypeScript &amp; React devs find an open-source alternative to paid localization tools
+- 📌 **Easy bookmark** — keep tabs on upcoming releases (like `{{placeholder}}` validation &amp; offline `prune`)
+- 💡 **Fuels development** — directly motivates faster bug fixes, sharper AST rules, and new provider integrations
+- 🤝 **Grows the community** — share it with a teammate who still maintains locale JSON files manually
 
 <div align="center">
-  <p>Created &amp; maintained by <strong><a href="https://github.com/Yossof0">Youssef Abdelwahed</a></strong> (@Yossof0)</p>
-  <p><sub>If <code>i18n-forge</code> saves you time, consider starring the repository on GitHub.</sub></p>
+  <br />
+  <a href="https://github.com/Yossof0/i18n-forge">
+    <img src="https://img.shields.io/github/stars/Yossof0/i18n-forge?style=for-the-badge&logo=github&logoColor=white&label=Star%20on%20GitHub&color=eab308&labelColor=0f172a" alt="Star i18n-forge on GitHub" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/Yossof0/i18n-forge/issues">
+    <img src="https://img.shields.io/badge/Share%20Feedback-Open%20an%20Issue-38bdf8?style=for-the-badge&logo=github&logoColor=white&labelColor=0f172a" alt="Open an Issue" />
+  </a>
+  <br /><br />
+  <p>Made with ❤️ by <strong><a href="https://github.com/Yossof0">Youssef Abdelwahed</a></strong> (@Yossof0)</p>
+  <p><sub>⭐ Like it? Star it. &nbsp;·&nbsp; 🛠️ Need a feature? Open an issue. &nbsp;·&nbsp; 🔀 Found an edge case? PRs are always welcome!</sub></p>
 </div>
