@@ -1,6 +1,12 @@
-import path from 'node:path';
-import type { TranslationProvider } from '../providers/types.js';
-import { readFlatJson, writeNestedJson, type FlatDict } from '../utils/json.js';
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { TranslationProvider } from "../providers/types.js";
+import {
+  flattenObject,
+  readFlatJson,
+  writeNestedJson,
+  type FlatDict,
+} from "../utils/json.js";
 
 export interface TranslateOptions {
   localesDir: string;
@@ -9,13 +15,22 @@ export interface TranslateOptions {
   provider: TranslationProvider;
   batchSize?: number;
   dryRun?: boolean;
+  force?: boolean;
   onProgress?: (locale: string, done: number, total: number) => void;
+}
+
+export interface TranslationPreview {
+  key: string;
+  source: string;
+  translated: string;
+  previous?: string;
 }
 
 export interface LocaleTranslationResult {
   locale: string;
   translatedCount: number;
   skippedCount: number;
+  previews: TranslationPreview[];
 }
 
 function chunkKeys(entries: [string, string][], size: number): FlatDict[] {
@@ -26,12 +41,56 @@ function chunkKeys(entries: [string, string][], size: number): FlatDict[] {
   return chunks;
 }
 
+async function loadSourceDict(sourcePath: string): Promise<FlatDict> {
+  let raw: string;
+  try {
+    raw = await fs.readFile(sourcePath, "utf-8");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      throw new Error(
+        `Source locale file not found: ${sourcePath}. Run "extract" first or check --locales-dir / --source.`
+      );
+    }
+    throw new Error(
+      `Failed to read source locale file ${sourcePath}: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(
+      `Invalid JSON in source locale file ${sourcePath}: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`Source locale file ${sourcePath} must contain a JSON object.`);
+  }
+
+  const dict = flattenObject(parsed as Record<string, unknown>);
+  if (Object.keys(dict).length === 0) {
+    throw new Error(
+      `Source locale file ${sourcePath} contains no translatable string keys.`
+    );
+  }
+
+  return dict;
+}
+
 export async function translateLocales(
   opts: TranslateOptions
 ): Promise<LocaleTranslationResult[]> {
   const batchSize = opts.batchSize ?? 40;
   const sourcePath = path.join(opts.localesDir, `${opts.sourceLocale}.json`);
-  const sourceDict = await readFlatJson(sourcePath);
+  const sourceDict = await loadSourceDict(sourcePath);
+  const sourceEntries = Object.entries(sourceDict);
   const results: LocaleTranslationResult[] = [];
 
   for (const locale of opts.targetLocales) {
@@ -40,22 +99,24 @@ export async function translateLocales(
     const targetPath = path.join(opts.localesDir, `${locale}.json`);
     const existingTarget = await readFlatJson(targetPath);
 
-    // Diff: only translate keys missing in the target locale
-    const missingEntries = Object.entries(sourceDict).filter(
-      ([key]) => !(key in existingTarget)
-    );
+    // Diff unless --force is set to re-translate all source keys
+    const entriesToTranslate = opts.force
+      ? sourceEntries
+      : sourceEntries.filter(([key]) => !(key in existingTarget));
 
-    if (missingEntries.length === 0) {
+    if (entriesToTranslate.length === 0) {
       results.push({
         locale,
         translatedCount: 0,
-        skippedCount: Object.keys(sourceDict).length,
+        skippedCount: sourceEntries.length,
+        previews: [],
       });
       continue;
     }
 
     const merged: FlatDict = { ...existingTarget };
-    const batches = chunkKeys(missingEntries, batchSize);
+    const batches = chunkKeys(entriesToTranslate, batchSize);
+    const previews: TranslationPreview[] = [];
     let completed = 0;
 
     for (const batch of batches) {
@@ -65,13 +126,27 @@ export async function translateLocales(
         entries: batch,
       });
 
-      // Only accept keys that were requested; fall back to source if model dropped a key
+      // Only accept requested keys; preserve existing translation or source if model dropped a key
       for (const [key, sourceVal] of Object.entries(batch)) {
-        merged[key] = typeof translated[key] === 'string' ? translated[key] : sourceVal;
+        const value =
+          typeof translated[key] === "string"
+            ? translated[key]
+            : (existingTarget[key] ?? sourceVal);
+
+        merged[key] = value;
+
+        if (opts.dryRun) {
+          previews.push({
+            key,
+            source: sourceVal,
+            translated: value,
+            ...(key in existingTarget ? { previous: existingTarget[key] } : {}),
+          });
+        }
       }
 
       completed += Object.keys(batch).length;
-      opts.onProgress?.(locale, completed, missingEntries.length);
+      opts.onProgress?.(locale, completed, entriesToTranslate.length);
     }
 
     if (!opts.dryRun) {
@@ -80,8 +155,9 @@ export async function translateLocales(
 
     results.push({
       locale,
-      translatedCount: missingEntries.length,
-      skippedCount: Object.keys(sourceDict).length - missingEntries.length,
+      translatedCount: entriesToTranslate.length,
+      skippedCount: sourceEntries.length - entriesToTranslate.length,
+      previews,
     });
   }
 

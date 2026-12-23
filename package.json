@@ -2,13 +2,16 @@
   "name": "i18n-forge",
   "version": "1.0.0",
   "type": "module",
+  "license":"MIT",
   "bin": {
     "i18n-forge": "./dist/cli.js"
   },
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/cli.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "commander": "^12.1.0",
@@ -18,7 +21,8 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.0.0"

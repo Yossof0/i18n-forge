@@ -1,0 +1,1 @@
+export const ProfileBadge = () => <span title={"Online"}>Active</span>;
