@@ -58,11 +58,14 @@ export function parseEnvContent(content: string): Record<string, string> {
       value = rawVal.replace(/\s+#.*$/, "").trim();
     }
 
+    if (value === "") continue;
+
     result[key] = value;
   }
 
   return result;
 }
+
 
 export async function loadEnvFile(
   explicitPath?: string,

@@ -321,22 +321,29 @@ async function runExtract(resolved: ResolvedConfig): Promise<void> {
 }
 
 async function runTranslate(resolved: ResolvedConfig): Promise<void> {
-  const provider = createProvider({
-    provider: resolved.provider,
-    model: resolved.model,
-    baseUrl: resolved.baseUrl,
-  });
+  let providerInitialized = false;
+  const providerFactory = () => {
+    providerInitialized = true;
+    return createProvider({
+      provider: resolved.provider,
+      model: resolved.model,
+      baseUrl: resolved.baseUrl,
+    });
+  };
+
   const modeLabel = resolved.force ? " (force)" : "";
   console.log();
   console.log(
-    pc.cyan(`Translating via ${provider.name}${modeLabel} -> [${resolved.targets.join(", ")}]`)
+    pc.cyan(
+      `Translating via ${resolved.provider}${modeLabel} -> [${resolved.targets.join(", ")}]`
+    )
   );
 
   const results = await translateLocales({
     localesDir: resolved.extract.localesDir,
     sourceLocale: resolved.extract.sourceLocale,
     targetLocales: resolved.targets,
-    provider,
+    providerFactory,
     batchSize: resolved.batchSize,
     dryRun: resolved.extract.dryRun,
     force: resolved.force,
@@ -344,6 +351,12 @@ async function runTranslate(resolved: ResolvedConfig): Promise<void> {
       console.log(`  ${pc.blue(locale)}: ${done}/${total} keys`);
     },
   });
+
+  if (!providerInitialized) {
+    console.log(
+      pc.dim("  (0 keys needed translation — skipped provider initialization)")
+    );
+  }
 
   for (const res of results) {
     if (resolved.extract.dryRun) {
@@ -377,6 +390,31 @@ async function runTranslate(resolved: ResolvedConfig): Promise<void> {
           `✓ ${res.locale}: ${res.translatedCount} translated, ${res.skippedCount} already up-to-date`
         )
       );
+    }
+
+    if (res.placeholderFallbacks.length > 0) {
+      const shownWarnings = res.placeholderFallbacks.slice(0, MAX_PREVIEW_LINES);
+      console.log(
+        pc.yellow(
+          `  ! ${res.locale}: ${res.placeholderFallbacks.length} translation(s) failed placeholder validation (kept fallback text):`
+        )
+      );
+      for (const warn of shownWarnings) {
+        const expected =
+          warn.expected.length > 0 ? warn.expected.join(", ") : "none";
+        const received =
+          warn.received.length > 0 ? warn.received.join(", ") : "none";
+        console.log(
+          `    ${pc.yellow("!")} ${pc.dim(warn.key)}: expected [${expected}], got [${received}] -> kept "${warn.fallback}" (model returned "${warn.translated}")`
+        );
+      }
+      if (res.placeholderFallbacks.length > MAX_PREVIEW_LINES) {
+        console.log(
+          pc.dim(
+            `    ... and ${res.placeholderFallbacks.length - MAX_PREVIEW_LINES} more`
+          )
+        );
+      }
     }
   }
 

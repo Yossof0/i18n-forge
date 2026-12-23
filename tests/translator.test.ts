@@ -3,7 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TranslationProvider } from "../src/providers/types.js";
-import { translateLocales } from "../src/translator/translator.js";
+import {
+  extractPlaceholders,
+  translateLocales,
+  validatePlaceholders,
+} from "../src/translator/translator.js";
 
 function createMockProvider(
   transform: (text: string, targetLocale: string, key: string) => string | undefined = (
@@ -305,5 +309,207 @@ describe("translateLocales", () => {
     const esJson = await readJson(path.join(tempDir, "es.json"));
     expect(esJson.kept).toBe("[es] Keep me");
     expect(esJson.dropped).toBe("Fallback me");
+  });
+});
+describe("placeholder validation", () => {
+  let tempDir: string;
+
+  beforeEach(async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "i18n-forge-placeholders-"));
+  });
+
+  afterEach(async () => {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("extracts and validates placeholders regardless of order, enforcing exact counts", () => {
+    expect(extractPlaceholders("Hi {{user}}, {{count}} items ({{count}})")).toEqual([
+      "{{count}}",
+      "{{count}}",
+      "{{user}}",
+    ]);
+
+    expect(
+      validatePlaceholders("{{first}} then {{second}}", "{{second}} luego {{first}}").valid
+    ).toBe(true);
+    expect(validatePlaceholders("Hello {{name}}", "Hola {{nombre}}")).toEqual({
+      valid: false,
+      expected: ["{{name}}"],
+      received: ["{{nombre}}"],
+    });
+    expect(validatePlaceholders("{{a}} and {{a}}", "{{a}}").valid).toBe(false);
+    expect(validatePlaceholders("Save", "Guardar {{extra}}").valid).toBe(false);
+  });
+
+  it("falls back to source for new keys when placeholders mismatch", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({
+        ok: "Hello {{name}}",
+        renamed: "Welcome {{name}}",
+        dropped: "Total: {{amount}}",
+        hallucinated: "Save",
+      }),
+      "utf-8"
+    );
+
+    const { provider } = createMockProvider((_text, _locale, key) => {
+      if (key === "ok") return "Hola {{name}}";
+      if (key === "renamed") return "Bienvenido {{nombre}}";
+      if (key === "dropped") return "Total:";
+      return "Guardar {{id}}";
+    });
+
+    const results = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      provider,
+      batchSize: 40,
+    });
+
+    expect(results[0].translatedCount).toBe(1);
+    expect(results[0].placeholderFallbacks.map((f) => f.key).sort()).toEqual([
+      "dropped",
+      "hallucinated",
+      "renamed",
+    ]);
+
+    const esJson = await readJson(path.join(tempDir, "es.json"));
+    expect(esJson).toEqual({
+      ok: "Hola {{name}}",
+      renamed: "Welcome {{name}}",
+      dropped: "Total: {{amount}}",
+      hallucinated: "Save",
+    });
+  });
+
+  it("keeps previous translation on force when placeholder validation fails", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({ welcome: "Hi {{name}}" }),
+      "utf-8"
+    );
+    await fs.writeFile(
+      path.join(tempDir, "es.json"),
+      JSON.stringify({ welcome: "Hola {{name}}" }),
+      "utf-8"
+    );
+
+    const { provider } = createMockProvider(() => "Saludos {{usuario}}");
+
+    const results = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      provider,
+      batchSize: 40,
+      force: true,
+    });
+
+    expect(results[0].translatedCount).toBe(0);
+    expect(results[0].placeholderFallbacks).toEqual([
+      {
+        key: "welcome",
+        source: "Hi {{name}}",
+        translated: "Saludos {{usuario}}",
+        fallback: "Hola {{name}}",
+        expected: ["{{name}}"],
+        received: ["{{usuario}}"],
+      },
+    ]);
+
+    const esJson = await readJson(path.join(tempDir, "es.json"));
+    expect(esJson).toEqual({ welcome: "Hola {{name}}" });
+  });
+
+  it("reports placeholder fallbacks in dryRun without modifying target files", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({ msg: "Left: {{count}}" }),
+      "utf-8"
+    );
+
+    const { provider } = createMockProvider(() => "Quedan:");
+
+    const results = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      provider,
+      batchSize: 40,
+      dryRun: true,
+    });
+
+    expect(results[0].placeholderFallbacks).toHaveLength(1);
+    expect(results[0].previews).toEqual([
+      { key: "msg", source: "Left: {{count}}", translated: "Left: {{count}}" },
+    ]);
+    await expect(fs.access(path.join(tempDir, "es.json"))).rejects.toThrow();
+  });
+});
+
+describe("lazy providerFactory", () => {
+  let tempDir: string;
+
+  beforeEach(async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "i18n-forge-lazy-"));
+  });
+
+  afterEach(async () => {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("skips calling providerFactory when 0 keys need translating", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({ common: { save: "Save" } }),
+      "utf-8"
+    );
+    await fs.writeFile(
+      path.join(tempDir, "es.json"),
+      JSON.stringify({ common: { save: "Guardar", stale: "Viejo" } }),
+      "utf-8"
+    );
+
+    const providerFactory = vi.fn(() => {
+      throw new Error("should not be called");
+    });
+
+    const results = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      providerFactory,
+      batchSize: 40,
+    });
+
+    expect(providerFactory).not.toHaveBeenCalled();
+    expect(results[0]).toMatchObject({
+      locale: "es",
+      translatedCount: 0,
+      skippedCount: 1,
+    });
+  });
+
+  it("calls providerFactory exactly once across multiple target locales and batches", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({ a: "One", b: "Two", c: "Three" }),
+      "utf-8"
+    );
+
+    const { provider } = createMockProvider();
+    const providerFactory = vi.fn(() => provider);
+
+    await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es", "fr"],
+      providerFactory,
+      batchSize: 2,
+    });
+
+    expect(providerFactory).toHaveBeenCalledTimes(1);
   });
 });

@@ -52,6 +52,7 @@ describe("parseEnvContent & loadEnvFile", () => {
         "INVALID-KEY=ignored",
       ].join("\n")
     );
+    
 
     expect(parsed).toEqual({
       I18N_FORGE_TEST_KEY: "abc123",
@@ -86,6 +87,46 @@ describe("parseEnvContent & loadEnvFile", () => {
     expect(missingDefault.loaded).toBe(false);
 
     await expect(loadEnvFile("custom.env", tempDir)).rejects.toThrow("Env file not found");
+  });
+
+  it("skips blank, whitespace-only, and empty quoted KEY= lines", async () => {
+    await fs.writeFile(
+      path.join(tempDir, ".env"),
+      [
+        "GEMINI_API_KEY=",
+        "OPENAI_API_KEY=   ",
+        'EMPTY_DOUBLE=""',
+        "EMPTY_SINGLE=''",
+        "REAL_KEY=abc123",
+      ].join("\n"),
+      "utf-8"
+    );
+
+    const saved = {
+      REAL_KEY: process.env.REAL_KEY,
+      GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+      OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+      EMPTY_DOUBLE: process.env.EMPTY_DOUBLE,
+      EMPTY_SINGLE: process.env.EMPTY_SINGLE,
+    };
+    for (const key of Object.keys(saved)) delete process.env[key];
+
+    try {
+      const result = await loadEnvFile(undefined, tempDir);
+      expect(result.loaded).toBe(true);
+      expect(result.loadedKeys).toEqual(["REAL_KEY"]);
+      expect(result.skippedKeys).toEqual([]);
+      expect(process.env.REAL_KEY).toBe("abc123");
+      expect(process.env.GEMINI_API_KEY).toBeUndefined();
+      expect(process.env.OPENAI_API_KEY).toBeUndefined();
+      expect(process.env.EMPTY_DOUBLE).toBeUndefined();
+      expect(process.env.EMPTY_SINGLE).toBeUndefined();
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 });
 
