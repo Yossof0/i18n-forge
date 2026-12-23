@@ -28,10 +28,8 @@
   <a href="#cli-commands">Commands</a> &nbsp;·&nbsp;
   <a href="#configuration">Configuration</a> &nbsp;·&nbsp;
   <a href="#providers">Providers</a> &nbsp;·&nbsp;
-  <a href="#roadmap">Roadmap</a>
-  &nbsp;·&nbsp;
-  <a href="#ai-agent-skill">AI Skill</a>
-  &nbsp;·&nbsp;
+  <a href="#ai-agent-skill">AI Skill</a> &nbsp;·&nbsp;
+  <a href="#roadmap">Roadmap</a> &nbsp;·&nbsp;
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -99,7 +97,7 @@ export const notify = (left: number) =>
   toast.warning(t('auth_schema.only_left_attempts_left', { left }));
 ```
 
-**Generated Locale Output (`en.json` → `es.json`)**
+**Generated Source Locale (`en.json`)**
 
 ```json
 {
@@ -122,8 +120,8 @@ export const notify = (left: number) =>
 | **Template Interpolation** | Turns `` `Hello, ${name}!` `` into `t('key', { name })` (`"Hello, {{name}}!"`), deduplicates repeated expressions, resolves collisions (`name`, `name_2`), and maps complex calls to `value`. |
 | **Non-JSX `.ts` Support** | Extracts copy from `toast` / `toast.*` / `toast.promise`, `alert`, `confirm`, `prompt`, Zod/Yup/Valibot validation messages (argument-index aware), and message properties (`message`, `required_error`, `invalid_type_error`, Zod `error`). |
 | **Smart Import Injection** | Uses `useTranslation()` inside React components (`.tsx`/`.jsx`) and standalone `import { t } from "i18next"` in `.ts` files or module-level code. |
-| **Incremental Translation** | Sends only missing keys in configurable batches (`--batch-size`), supports `--force` re-translation, `--prune` stale key cleanup, and `--dry-run` diff previews. |
-| **Zero-Dep Providers &amp; Env** | Pure REST integrations for Gemini, OpenAI-compatible APIs, and Ollama, plus a built-in `.env` parser that never overwrites existing shell variables. |
+| **Incremental Translation** | Sends only missing keys in configurable batches (`--batch-size`), validates `{{placeholder}}` preservation (order-independent, exact counts) with safe fallbacks, and supports `--force`, `--prune` (offline when `0` keys need translating), and `--dry-run` previews. |
+| **Zero-Dep Providers &amp; Env** | Pure REST integrations for Gemini, OpenAI-compatible APIs, and Ollama, plus a built-in `.env` parser that skips blank/empty `KEY=` lines and never overwrites existing shell variables. |
 | **Built-in Diagnostics** | `i18n-forge doctor` validates API keys, endpoint reachability, model availability, and runs a 1-key live translation check. |
 
 ### Safety Filters
@@ -134,6 +132,11 @@ To avoid corrupting code or translating internals, the extractor automatically s
 - Existing `t(...)` calls (fully idempotent across repeated runs)
 - Validation pattern/prefix arguments (e.g., `"https://"` in `startsWith("https://", "...")`)
 - `SCREAMING_SNAKE_CASE` codes, URLs, emails, relative file paths, tagged template literals, and placeholder-only strings like `` `${first} ${last}` ``
+
+### Placeholder Validation &amp; Offline Pruning
+
+- **`{{placeholder}}` preservation:** Every translated value is checked against the source string's `{{var}}` tokens (order-independent, exact counts). If a model renames, drops, duplicates, or invents a placeholder, `i18n-forge` prints a warning and keeps the previous translation (on `--force`) or falls back to the source string (for new keys).
+- **Offline `translate --prune`:** The LLM provider is initialized lazily — when `0` keys need translating (such as pruning stale keys in CI against up-to-date locales), no API key or running Ollama instance is required. *(Passing `--force` with non-empty source JSON still initializes the provider.)*
 
 ---
 
@@ -207,7 +210,7 @@ i18n-forge extract --dry-run
 # Re-translate existing keys and preview "previous" -> "new" diffs
 i18n-forge translate --targets es fr ar --force --dry-run
 
-# Remove stale target keys missing from source JSON (cleans empty parent objects)
+# Remove stale target keys missing from source JSON (works offline when up-to-date)
 i18n-forge translate --prune --dry-run
 i18n-forge translate --prune
 
@@ -287,7 +290,7 @@ Every field in `i18n-forge.config.json` is optional and validated at load time:
 ### Precedence (Highest → Lowest)
 
 1. **CLI flags &amp; shell environment variables**
-2. **`i18n-forge.config.json` &amp; `.env`**
+2. **`i18n-forge.config.json` &amp; `.env`** *(blank, whitespace-only, and empty quoted `KEY=""` lines are skipped)*
 3. **Built-in defaults**
 
 > Never store API keys in `i18n-forge.config.json`. Keep secrets in `.env` (gitignored) or your shell environment.
@@ -306,7 +309,7 @@ Every field in `i18n-forge.config.json` is optional and validated at load time:
 
 ## AI Agent Skill
 
-`i18n-forge` ships a self-contained Agent Skill at [`skills/i18n-forge/SKILL.md`](./skills/i18n-forge/SKILL.md) so AI coding agents and chat assistants can manage your localization workflow directly — running `doctor` checks, previewing with `--dry-run`, applying safe AST extractions, preserving `{{placeholder}}` variables, and avoiding secret leaks.
+`i18n-forge` ships a self-contained Agent Skill at [`skills/i18n-forge/SKILL.md`](./skills/i18n-forge/SKILL.md) so AI coding agents and chat assistants can manage your localization workflow directly — running `doctor` checks, previewing with `--dry-run`, applying safe AST extractions, spot-checking `{{placeholder}}` warnings, and avoiding secret leaks.
 
 ### How to Import the Skill Into Your AI Tool
 
@@ -333,7 +336,7 @@ If your assistant reads a single instruction or rules file instead of a `skills/
 - **`AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md`:** copy the body of `skills/i18n-forge/SKILL.md` (below the `---` YAML frontmatter) into your instructions file, or link to it if your tool follows file references.
 - **Cursor / Windsurf:** paste the body into a project rule file (e.g., `.cursor/rules/i18n-forge.mdc`) and add your tool's own frontmatter (`description`, `alwaysApply`, etc.). Check your tool's current docs if it uses a different folder or rule format.
 
-#### 3. Chat & Web AI Assistants (Claude Projects, ChatGPT Projects / Custom GPTs, Gemini Gems)
+#### 3. Chat &amp; Web AI Assistants (Claude Projects, ChatGPT Projects / Custom GPTs, Gemini Gems)
 
 Upload `skills/i18n-forge/SKILL.md` as project knowledge / context — or paste its body into the Project, Custom GPT, or Gem instructions — so the assistant can generate exact `i18n-forge` commands, config edits, and troubleshooting steps tailored to your codebase.
 
@@ -341,8 +344,8 @@ Upload `skills/i18n-forge/SKILL.md` as project knowledge / context — or paste 
 
 Once imported, try prompts like:
 - *"Check my `i18n-forge` setup with `doctor`, then preview extracting strings from `src/components/`."*
-- *"Add Arabic (`ar`) translations with `i18n-forge`, inspect the dry-run diff, and verify every `{{placeholder}}` matches `en.json`."*
-- *"Find and prune stale translation keys without modifying anything until I approve the preview."*
+- *"Add Arabic (`ar`) translations with `i18n-forge`, inspect the dry-run diff, and review any placeholder warnings."*
+- *"Find and prune stale translation keys offline without modifying anything until I approve the preview."*
 
 ---
 
@@ -351,6 +354,9 @@ Once imported, try prompts like:
 ```text
 i18n-forge/
 ├── .github/workflows/ci.yml      # Node 20 & 22 CI (typecheck, test, build, CLI check)
+├── skills/
+│   └── i18n-forge/
+│       └── SKILL.md              # Self-contained AI Agent Skill definition
 ├── src/
 │   ├── cli.ts                    # Commander CLI entry point
 │   ├── config.ts                 # Defaults, schema validation & precedence resolution
@@ -368,7 +374,7 @@ i18n-forge/
 │   │   ├── index.ts              # Provider factory
 │   │   └── types.ts              # Provider interface
 │   ├── translator/
-│   │   ├── translator.ts         # Incremental batch translation engine
+│   │   ├── translator.ts         # Incremental batch translation & placeholder validation
 │   │   └── prune.ts              # Stale key cleanup
 │   └── utils/
 │       ├── env.ts                # Zero-dependency .env parser & loader
@@ -408,8 +414,8 @@ npm pack --dry-run    # Inspect published tarball contents
 - [x] `init` command &amp; `--prune` stale key cleanup
 - [x] `doctor` provider health check command
 - [x] Vitest unit/fixture suites &amp; GitHub Actions CI (Node 20 &amp; 22)
-- [ ] Interpolation `{{placeholder}}` preservation validation during translation
-- [ ] Skip blank `KEY=` lines in `.env` &amp; offline `prune` without requiring an API key
+- [x] Interpolation `{{placeholder}}` preservation validation during translation
+- [x] Skip blank `KEY=` lines in `.env` &amp; offline `prune` without requiring an API key
 
 ---
 
@@ -418,7 +424,7 @@ npm pack --dry-run    # Inspect published tarball contents
 Contributions, bug reports, and feature ideas are welcome.
 
 1. **Open an issue first** for larger features or AST behavior changes so we can align on the approach.
-2. **Fork & create a branch** from `main`:
+2. **Fork &amp; create a branch** from `main`:
    ```sh
    git checkout -b feat/your-feature-name
    ```
@@ -445,15 +451,14 @@ You are free to use, copy, modify, merge, publish, distribute, sublicense, and s
 > See the full text in [`LICENSE`](./LICENSE).
 
 ---
----
 
 ## ⭐ Support `i18n-forge`
 
 If `i18n-forge` saved you from hunting down hardcoded strings or translating JSON files by hand, a quick **star on GitHub** goes a long way:
 
 - 🚀 **Boosts discoverability** — helps more TypeScript &amp; React devs find an open-source alternative to paid localization tools
-- 📌 **Easy bookmark** — keep tabs on upcoming releases (like `{{placeholder}}` validation &amp; offline `prune`)
-- 💡 **Fuels development** — directly motivates faster bug fixes, sharper AST rules, and new provider integrations
+- 📌 **Easy bookmark** — keep tabs on future releases, new providers, and AST improvements
+- 💡 **Fuels development** — directly motivates faster bug fixes, sharper AST rules, and new features
 - 🤝 **Grows the community** — share it with a teammate who still maintains locale JSON files manually
 
 <div align="center">
@@ -466,6 +471,6 @@ If `i18n-forge` saved you from hunting down hardcoded strings or translating JSO
     <img src="https://img.shields.io/badge/Share%20Feedback-Open%20an%20Issue-38bdf8?style=for-the-badge&logo=github&logoColor=white&labelColor=0f172a" alt="Open an Issue" />
   </a>
   <br /><br />
-  <p>Made with ❤️ by <strong><a href="https://github.com/Yossof0">Youssef Abdelwahed</a></strong> (@Yossof0)</p>
+  <p>Made with ❤️ by <strong><a href="https://github.com/YoussefAbdelwahed"></a><a href="https://github.com/Yossof0">Youssef Abdelwahed</a></strong> (@Yossof0)</p>
   <p><sub>⭐ Like it? Star it. &nbsp;·&nbsp; 🛠️ Need a feature? Open an issue. &nbsp;·&nbsp; 🔀 Found an edge case? PRs are always welcome!</sub></p>
 </div>
