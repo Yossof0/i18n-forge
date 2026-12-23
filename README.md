@@ -30,6 +30,8 @@
   <a href="#providers">Providers</a> &nbsp;·&nbsp;
   <a href="#roadmap">Roadmap</a>
   &nbsp;·&nbsp;
+  <a href="#ai-agent-skill">AI Skill</a>
+  &nbsp;·&nbsp;
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -299,6 +301,48 @@ Every field in `i18n-forge.config.json` is optional and validated at load time:
 | **Google Gemini** | `--provider gemini` *(default)* | `GEMINI_API_KEY` | Uses `x-goog-api-key` header and strict JSON-mode prompts (tested with `gemini-3.5-flash-lite`). |
 | **OpenAI &amp; Compatible** | `--provider openai` | `OPENAI_API_KEY` | Works with OpenAI or any compatible endpoint via `--base-url` / `baseUrl`. |
 | **Ollama (Local)** | `--provider ollama` | *None required* | Connects to `OLLAMA_HOST` or `http://localhost:11434` (override with `--base-url`). |
+
+---
+
+## AI Agent Skill
+
+`i18n-forge` ships a self-contained Agent Skill at [`skills/i18n-forge/SKILL.md`](./skills/i18n-forge/SKILL.md) so AI coding agents and chat assistants can manage your localization workflow directly — running `doctor` checks, previewing with `--dry-run`, applying safe AST extractions, preserving `{{placeholder}}` variables, and avoiding secret leaks.
+
+### How to Import the Skill Into Your AI Tool
+
+#### 1. Coding Agents with Skill Directories
+
+Copy (or symlink) the `skills/i18n-forge/` folder into your project's or global skills directory:
+
+```sh
+# Shared project-level convention (.agents/skills/)
+mkdir -p .agents/skills
+cp -r path/to/i18n-forge/skills/i18n-forge .agents/skills/
+
+# Claude Code (project-level — or use ~/.claude/skills/ for all repos)
+mkdir -p .claude/skills
+cp -r path/to/i18n-forge/skills/i18n-forge .claude/skills/
+```
+
+To keep it automatically synced with a local clone, replace `cp -r` with a symlink (`ln -s /abs/path/to/i18n-forge/skills/i18n-forge .claude/skills/i18n-forge`).
+
+#### 2. Instruction-File / Rule-Based Assistants
+
+If your assistant reads a single instruction or rules file instead of a `skills/` folder:
+
+- **`AGENTS.md` / `CLAUDE.md` / `.github/copilot-instructions.md`:** copy the body of `skills/i18n-forge/SKILL.md` (below the `---` YAML frontmatter) into your instructions file, or link to it if your tool follows file references.
+- **Cursor / Windsurf:** paste the body into a project rule file (e.g., `.cursor/rules/i18n-forge.mdc`) and add your tool's own frontmatter (`description`, `alwaysApply`, etc.). Check your tool's current docs if it uses a different folder or rule format.
+
+#### 3. Chat & Web AI Assistants (Claude Projects, ChatGPT Projects / Custom GPTs, Gemini Gems)
+
+Upload `skills/i18n-forge/SKILL.md` as project knowledge / context — or paste its body into the Project, Custom GPT, or Gem instructions — so the assistant can generate exact `i18n-forge` commands, config edits, and troubleshooting steps tailored to your codebase.
+
+### Try Asking Your AI
+
+Once imported, try prompts like:
+- *"Check my `i18n-forge` setup with `doctor`, then preview extracting strings from `src/components/`."*
+- *"Add Arabic (`ar`) translations with `i18n-forge`, inspect the dry-run diff, and verify every `{{placeholder}}` matches `en.json`."*
+- *"Find and prune stale translation keys without modifying anything until I approve the preview."*
 
 ---
 
