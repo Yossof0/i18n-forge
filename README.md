@@ -8,6 +8,9 @@
   <a href="https://github.com/Yossof0/i18n-forge/actions/workflows/ci.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/Yossof0/i18n-forge/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI&labelColor=0f172a" alt="CI Status" />
   </a>
+  <a href="https://github.com/Yossof0/i18n-forge/releases/tag/v1.0.0">
+    <img src="https://img.shields.io/github/v/release/Yossof0/i18n-forge?style=flat-square&logo=github&logoColor=white&label=Release&color=38bdf8&labelColor=0f172a" alt="Latest Release" />
+  </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/github/license/Yossof0/i18n-forge?style=flat-square&color=eab308&label=License&labelColor=0f172a" alt="MIT License" />
   </a>
@@ -142,7 +145,41 @@ To avoid corrupting code or translating internals, the extractor automatically s
 
 ## Quick Start
 
-### 1. Clone, install &amp; build
+### 1. Install `i18n-forge`
+
+Requires **Node.js ≥ 20.0.0** (ESM).
+
+> **Note:** `i18n-forge` is distributed as a prebuilt [GitHub Release tarball](https://github.com/Yossof0/i18n-forge/releases/tag/v1.0.0) rather than on the npm registry. Download the `.tgz` asset before running `npm install` so it works across all npm versions, including npm 12+ where direct remote URL fetching is blocked with `EALLOWREMOTE`.
+
+**Option A — Global install (recommended)**
+
+```sh
+curl -fsSL -o /tmp/i18n-forge-1.0.0.tgz \
+  [https://github.com/Yossof0/i18n-forge/releases/download/v1.0.0/i18n-forge-1.0.0.tgz](https://github.com/Yossof0/i18n-forge/releases/download/v1.0.0/i18n-forge-1.0.0.tgz)
+
+# Optional: verify the SHA-256 digest recorded on the GitHub Release
+echo "38d0d9878b6727423af7b4667f06a300e990c656017e741cb5afe571d246ed27  /tmp/i18n-forge-1.0.0.tgz" | sha256sum -c -
+
+npm install -g /tmp/i18n-forge-1.0.0.tgz
+rm -f /tmp/i18n-forge-1.0.0.tgz
+
+i18n-forge --version
+```
+
+**Option B — Add to a project as a `devDependency`**
+
+```sh
+curl -fsSL -o /tmp/i18n-forge-1.0.0.tgz \
+  [https://github.com/Yossof0/i18n-forge/releases/download/v1.0.0/i18n-forge-1.0.0.tgz](https://github.com/Yossof0/i18n-forge/releases/download/v1.0.0/i18n-forge-1.0.0.tgz)
+npm install --save-dev /tmp/i18n-forge-1.0.0.tgz
+rm -f /tmp/i18n-forge-1.0.0.tgz
+
+npx i18n-forge --help
+```
+
+**Option C — Build from source**
+
+Avoid installing directly from `github:Yossof0/i18n-forge#v1.0.0` or GitHub's auto-generated *Source code* archives — they omit the compiled `dist/` directory, and there is no `prepare` script to build it automatically.
 
 ```sh
 git clone [https://github.com/Yossof0/i18n-forge.git](https://github.com/Yossof0/i18n-forge.git)
@@ -151,16 +188,15 @@ npm install
 npm run build
 ```
 
-*(Requires Node.js ≥ 20. Optionally run `npm link` to invoke `i18n-forge` globally, or call `node dist/cli.js` directly.)*
+*(Optionally run `npm link` to invoke `i18n-forge` globally, or call `node dist/cli.js` directly.)*
 
 ### 2. Initialize config &amp; environment
 
 ```sh
 i18n-forge init
-cp .env.example .env
 ```
 
-Add your provider key to `.env` (for example, `GEMINI_API_KEY=...` — see [`.env.example`](./.env.example)), or export it in your shell.
+Create a `.env` file with your provider key (or run `cp .env.example .env` if working from a cloned repo — see [`.env.example`](./.env.example)), for example `GEMINI_API_KEY=...`, or export it in your shell.
 
 > **Fish shell:**
 > ```fish
@@ -309,7 +345,7 @@ Every field in `i18n-forge.config.json` is optional and validated at load time:
 
 ## AI Agent Skill
 
-`i18n-forge` ships a self-contained Agent Skill at [`skills/i18n-forge/SKILL.md`](./skills/i18n-forge/SKILL.md) so AI coding agents and chat assistants can manage your localization workflow directly — running `doctor` checks, previewing with `--dry-run`, applying safe AST extractions, spot-checking `{{placeholder}}` warnings, and avoiding secret leaks.
+`i18n-forge` ships a self-contained Agent Skill at [`skills/i18n-forge/SKILL.md`](./skills/i18n-forge/SKILL.md) (also included in the release tarball) so AI coding agents and chat assistants can manage your localization workflow directly — running `doctor` checks, previewing with `--dry-run`, applying safe AST extractions, spot-checking `{{placeholder}}` warnings, and avoiding secret leaks.
 
 ### How to Import the Skill Into Your AI Tool
 
@@ -327,7 +363,7 @@ mkdir -p .claude/skills
 cp -r path/to/i18n-forge/skills/i18n-forge .claude/skills/
 ```
 
-To keep it automatically synced with a local clone, replace `cp -r` with a symlink (`ln -s /abs/path/to/i18n-forge/skills/i18n-forge .claude/skills/i18n-forge`).
+*(If installed globally from the release tarball, use `$(npm root -g)/i18n-forge/skills/i18n-forge` as the source path.)* To keep it automatically synced with a local clone, replace `cp -r` with a symlink (`ln -s /abs/path/to/i18n-forge/skills/i18n-forge .claude/skills/i18n-forge`).
 
 #### 2. Instruction-File / Rule-Based Assistants
 
