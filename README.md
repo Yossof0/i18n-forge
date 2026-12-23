@@ -1,319 +1,372 @@
 <div align="center">
 
-# i18n-forge
+<h1>i18n-forge</h1>
 
-**AST-powered hardcoded UI string extractor & multi-provider LLM auto-translator for TypeScript/React codebases.**
+<p><strong>AST-powered UI string extractor &amp; incremental LLM auto-translator for TypeScript and React.</strong></p>
 
-Retrofit single-language apps for internationalization in seconds — not sprints.
+<p>
+  <a href="https://github.com/Yossof0/i18n-forge/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Yossof0/i18n-forge/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI&labelColor=0f172a" alt="CI Status" />
+  </a>
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/github/license/Yossof0/i18n-forge?style=flat-square&color=eab308&label=License&labelColor=0f172a" alt="MIT License" />
+  </a>
+  <img src="https://img.shields.io/badge/Node.js-%E2%89%A520-22c55e?style=flat-square&logo=nodedotjs&logoColor=white&labelColor=0f172a" alt="Node.js >= 20" />
+  <img src="https://img.shields.io/badge/TypeScript-ESM-3178c6?style=flat-square&logo=typescript&logoColor=white&labelColor=0f172a" alt="TypeScript ESM" />
+  <img src="https://img.shields.io/badge/Tested%20with-Vitest-6e9f18?style=flat-square&logo=vitest&logoColor=white&labelColor=0f172a" alt="Tested with Vitest" />
+</p>
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20+-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![AST Engine](https://img.shields.io/badge/AST-ts--morph-111827?style=for-the-badge)](https://ts-morph.com/)
-[![Vitest](https://img.shields.io/badge/Tested_with-Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)](https://vitest.dev/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-F7DF1E?style=for-the-badge)](./LICENSE)
+<p>
+  <img src="https://img.shields.io/badge/Provider-Gemini-4285f4?style=flat-square&labelColor=0f172a" alt="Gemini Provider" />
+  <img src="https://img.shields.io/badge/Provider-OpenAI--Compatible-10a37f?style=flat-square&labelColor=0f172a" alt="OpenAI-Compatible Provider" />
+  <img src="https://img.shields.io/badge/Provider-Ollama%20(Local)-38bdf8?style=flat-square&labelColor=0f172a" alt="Ollama Local Provider" />
+</p>
 
-<!-- Uncomment after pushing to GitHub and replace YOUR_USERNAME:
-[![Stars](https://img.shields.io/github/stars/YOUR_USERNAME/i18n-forge?style=for-the-badge&logo=github)](https://github.com/YOUR_USERNAME/i18n-forge/stargazers)
-[![Issues](https://img.shields.io/github/issues/YOUR_USERNAME/i18n-forge?style=for-the-badge)](https://github.com/YOUR_USERNAME/i18n-forge/issues)
-[![Last Commit](https://img.shields.io/github/last-commit/YOUR_USERNAME/i18n-forge?style=for-the-badge)](https://github.com/YOUR_USERNAME/i18n-forge/commits)
--->
-
-[Features](#-features) • [Quick Start](#-quick-start) • [Before & After](#-before--after) • [CLI Reference](#-cli-reference) • [Providers](#-providers) • [Architecture](#-architecture) • [Roadmap](#-roadmap)
+<p>
+  <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
+  <a href="#features">Features</a> &nbsp;·&nbsp;
+  <a href="#cli-commands">Commands</a> &nbsp;·&nbsp;
+  <a href="#configuration">Configuration</a> &nbsp;·&nbsp;
+  <a href="#providers">Providers</a> &nbsp;·&nbsp;
+  <a href="#roadmap">Roadmap</a>
+</p>
 
 </div>
 
 ---
 
-## Why i18n-forge?
+Stop grepping JSX for hardcoded strings and translating JSON files by hand. **`i18n-forge`** parses `.ts` and `.tsx` files with the TypeScript Compiler API (`ts-morph`), rewrites user-facing copy into deterministic `t('key')` calls, builds nested source JSON, and incrementally translates only missing keys using Gemini, OpenAI-compatible APIs, or local Ollama models.
 
-Retrofitting an existing React/TypeScript app for `i18n` usually means manually hunting down JSX text, wiring `useTranslation()` into dozens of components, inventing consistent key names, and copy-pasting JSON files across languages.
+## Before &amp; After
 
-**i18n-forge** automates the entire pipeline using real **AST codemods** (no fragile regexes) and **zero-bloat native `fetch` LLM providers** — supporting cloud models (**Gemini**, **OpenAI**) and completely offline local inference (**Ollama**).
+**React Component (`.tsx`) — JSX text, attributes &amp; template interpolation**
+
+```tsx
+// Before
+export function Greeting({ user, amount, formatPrice }: Props) {
+  return (
+    <section>
+      <h1>{`Welcome back, ${user.name}!`}</h1>
+      <p>{`Total: ${formatPrice(amount)}`}</p>
+      <input placeholder="Enter your email" />
+      <button>Sign in</button>
+    </section>
+  );
+}
+```
+
+```tsx
+// After
+import { useTranslation } from "react-i18next";
+
+export function Greeting({ user, amount, formatPrice }: Props) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <h1>{t('greeting.welcome_back_name', { name: user.name })}</h1>
+      <p>{t('greeting.total_value', { value: formatPrice(amount) })}</p>
+      <input placeholder={t('greeting.enter_your_email')} />
+      <button>{t('greeting.sign_in')}</button>
+    </section>
+  );
+}
+```
+
+**Non-JSX Module (`.ts`) — toasts &amp; Zod/Yup validation (no Rules of Hooks violation)**
+
+```ts
+// Before
+export const schema = z
+  .string({ required_error: "Email is required" })
+  .startsWith("https://", "Must start with https://");
+
+export const notify = (left: number) => toast.warning(`Only ${left} attempts left`);
+```
+
+```ts
+// After
+import { t } from "i18next";
+
+export const schema = z
+  .string({ required_error: t('auth_schema.email_is_required') })
+  .startsWith("https://", t('auth_schema.must_start_with_https'));
+
+export const notify = (left: number) =>
+  toast.warning(t('auth_schema.only_left_attempts_left', { left }));
+```
+
+**Generated Locale Output (`en.json` → `es.json`)**
+
+```json
+{
+  "greeting": {
+    "welcome_back_name": "Welcome back, {{name}}!",
+    "total_value": "Total: {{value}}",
+    "enter_your_email": "Enter your email",
+    "sign_in": "Sign in"
+  }
+}
+```
 
 ---
 
-## ✨ Features
+## Features
 
-- **Real TypeScript AST Codemods (`ts-morph`)** — Rewrites `JsxText` and allowlisted `JsxAttribute` literals (including `attr={"..."}`) while preserving surrounding formatting and comments.
-- **Automatic Hook & Import Injection** — Inserts `const { t } = useTranslation();` into enclosing React components (even expanding concise arrow functions `() => <div />`) and merges into existing imports instead of duplicating them.
-- **Deterministic, Collision-Safe Keys** — Generates readable namespaced keys like `login_card.welcome_back`, deduplicates identical copy inside the same namespace, and appends suffixes (`_2`, `_3`) only on true collisions.
-- **Incremental Translation Diffing** — Only sends *missing* keys to the LLM so manually reviewed translations are never overwritten. Pass `--force` to refresh existing keys on demand (while preserving unrelated extra keys).
-- **Safe `--dry-run` Previews** — Inspect extracted keys or preview up to 25 translated lines per locale (including `"previous" -> "new"` diffs with `--force`) before touching disk.
-- **Loud, Predictable Failures** — `translate` exits non-zero if `<source>.json` is missing, malformed, or empty instead of silently succeeding with `0` keys.
-- **Pluggable Providers, Zero SDK Bloat** — Powered by native Node.js `fetch` with strict JSON-mode enforcement across Gemini, OpenAI, and Ollama.
-- **Noise-Filtering Heuristics** — Automatically skips single characters, numbers, punctuation-only strings, URLs, and dynamic expressions.
+| Capability | What it does |
+| :--- | :--- |
+| **AST Extraction** | Rewrites JSX text, allowlisted attributes (`title`, `alt`, `placeholder`, `aria-*`, `label`, `helperText`, `tooltip`, `description`), and direct JSX expressions via `ts-morph`. |
+| **Template Interpolation** | Turns `` `Hello, ${name}!` `` into `t('key', { name })` (`"Hello, {{name}}!"`), deduplicates repeated expressions, resolves collisions (`name`, `name_2`), and maps complex calls to `value`. |
+| **Non-JSX `.ts` Support** | Extracts copy from `toast` / `toast.*` / `toast.promise`, `alert`, `confirm`, `prompt`, Zod/Yup/Valibot validation messages (argument-index aware), and message properties (`message`, `required_error`, `invalid_type_error`, Zod `error`). |
+| **Smart Import Injection** | Uses `useTranslation()` inside React components (`.tsx`/`.jsx`) and standalone `import { t } from "i18next"` in `.ts` files or module-level code. |
+| **Incremental Translation** | Sends only missing keys in configurable batches (`--batch-size`), supports `--force` re-translation, `--prune` stale key cleanup, and `--dry-run` diff previews. |
+| **Zero-Dep Providers &amp; Env** | Pure REST integrations for Gemini, OpenAI-compatible APIs, and Ollama, plus a built-in `.env` parser that never overwrites existing shell variables. |
+| **Built-in Diagnostics** | `i18n-forge doctor` validates API keys, endpoint reachability, model availability, and runs a 1-key live translation check. |
+
+### Safety Filters
+
+To avoid corrupting code or translating internals, the extractor automatically skips:
+
+- `console.*`, `logger.*`, `log.*`, test blocks (`describe`, `it`, `test`, `expect`), and `new *Error(...)`
+- Existing `t(...)` calls (fully idempotent across repeated runs)
+- Validation pattern/prefix arguments (e.g., `"https://"` in `startsWith("https://", "...")`)
+- `SCREAMING_SNAKE_CASE` codes, URLs, emails, relative file paths, tagged template literals, and placeholder-only strings like `` `${first} ${last}` ``
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
-### Prerequisites
+### 1. Clone, install &amp; build
 
-- **Node.js** `>= 20.0.0`
-
-### Install & Build
-
-```bash
+```sh
 git clone [https://github.com/Yossof0/i18n-forge.git](https://github.com/Yossof0/i18n-forge.git)
 cd i18n-forge
 npm install
 npm run build
 ```
 
-*(Optional)* Link the CLI globally so you can run `i18n-forge` instead of `node dist/cli.js`:
+*(Requires Node.js ≥ 20. Optionally run `npm link` to invoke `i18n-forge` globally, or call `node dist/cli.js` directly.)*
 
-```bash
-npm link
+### 2. Initialize config &amp; environment
+
+```sh
+i18n-forge init
+cp .env.example .env
 ```
 
-### Run Your First Extraction & Translation
+Add your provider key to `.env` (for example, `GEMINI_API_KEY=...` — see [`.env.example`](./.env.example)), or export it in your shell.
 
-<details open>
-<summary><strong>Fish Shell</strong></summary>
+> **Fish shell:**
+> ```fish
+> set -gx GEMINI_API_KEY "your_api_key_here"
+> ```
 
-```fish
-# Prompt silently so your API key is never saved to shell history
-read -s -gx -P "GEMINI_API_KEY: " GEMINI_API_KEY
+### 3. Verify &amp; run
 
-# 1. Preview extraction without modifying source files
-node dist/cli.js extract --include "src/**/*.tsx" --dry-run
+```sh
+# Check API key, endpoint, model availability & 1-key smoke translation
+i18n-forge doctor
 
-# 2. Extract hardcoded strings & auto-translate into ES, FR, and AR
-node dist/cli.js run --targets es fr ar --provider gemini
+# Preview extraction + translation without writing files
+i18n-forge run --dry-run
 
-# 3. Preview forced re-translations without overwriting existing files
-node dist/cli.js translate --targets es --provider gemini --force --dry-run
-
-# 4. Translate 100% offline with Ollama
-node dist/cli.js translate --targets de ja --provider ollama --model qwen2.5:7b
-```
-
-</details>
-
-<details>
-<summary><strong>Bash / Zsh</strong></summary>
-
-```bash
-export GEMINI_API_KEY="your-api-key"
-
-# 1. Preview extraction without modifying source files
-node dist/cli.js extract --include "src/**/*.tsx" --dry-run
-
-# 2. Extract hardcoded strings & auto-translate into ES, FR, and AR
-node dist/cli.js run --targets es fr ar --provider gemini
-
-# 3. Re-translate all keys with OpenAI
-export OPENAI_API_KEY="your-api-key"
-node dist/cli.js translate --targets es fr --provider openai --force
-
-# 4. Translate 100% offline with Ollama
-node dist/cli.js translate --targets de ja --provider ollama --model qwen2.5:7b
-```
-
-</details>
-
----
-
-## 🔄 Before & After
-
-### Input (`LoginCard.tsx`)
-
-```tsx
-export function LoginCard() {
-  return (
-    <form>
-      <h1>Welcome back</h1>
-      <input placeholder="Enter your email" />
-      <button type="submit">Sign in</button>
-    </form>
-  );
-}
-```
-
-### Transformed (`LoginCard.tsx`)
-
-```tsx
-import { useTranslation } from "react-i18next";
-
-export function LoginCard() {
-  const { t } = useTranslation();
-  return (
-    <form>
-      <h1>{t('login_card.welcome_back')}</h1>
-      <input placeholder={t('login_card.enter_your_email')} />
-      <button type="submit">{t('login_card.sign_in')}</button>
-    </form>
-  );
-}
-```
-
-### Generated Locales
-
-```json
-// src/locales/en.json
-{
-  "login_card": {
-    "enter_your_email": "Enter your email",
-    "sign_in": "Sign in",
-    "welcome_back": "Welcome back"
-  }
-}
-```
-
-```json
-// src/locales/es.json
-{
-  "login_card": {
-    "enter_your_email": "Introduce tu correo electrónico",
-    "sign_in": "Iniciar sesión",
-    "welcome_back": "Bienvenido de nuevo"
-  }
-}
-```
-
-```json
-// src/locales/fr.json
-{
-  "login_card": {
-    "enter_your_email": "Entrez votre e-mail",
-    "sign_in": "Se connecter",
-    "welcome_back": "Bon retour"
-  }
-}
-```
-
-```json
-// src/locales/ar.json
-{
-  "login_card": {
-    "enter_your_email": "أدخل بريدك الإلكتروني",
-    "sign_in": "تسجيل الدخول",
-    "welcome_back": "أهلاً بك مجدداً"
-  }
-}
+# Apply changes & write locale JSON files
+i18n-forge run
 ```
 
 ---
 
-## 🧰 CLI Reference
-
-### Commands
+## CLI Commands
 
 | Command | Description |
 | :--- | :--- |
-| `extract` | Scans source files, replaces UI strings with `t('key')`, injects `useTranslation()`, and writes `<source>.json`. |
-| `translate` | Diffs `<source>.json` against target locale files and translates missing keys (or all keys with `--force`). |
-| `run` | Executes `extract` followed by `translate` in a single command. |
+| `i18n-forge init` | Scaffold `i18n-forge.config.json` (supports `--force`, `--dry-run`, and flag defaults) |
+| `i18n-forge doctor` | Validate API key / connectivity, model availability, and run a 1-key live translation |
+| `i18n-forge extract` | Scan `.ts`/`.tsx` files, replace UI strings with `t()` calls, and write source JSON |
+| `i18n-forge translate` | Incrementally translate missing keys from source JSON into target locales |
+| `i18n-forge run` | Execute `extract` and `translate` together in a single pass |
 
-### Options
+### Global Options
+
+| Flag | Description |
+| :--- | :--- |
+| `-c, --config <path>` | Path to config file (default: `i18n-forge.config.json`) |
+| `--env-file <path>` | Path to `.env` file (default: `.env`) |
+| `-V, --version` | Print CLI version |
+| `-h, --help` | Print command help |
+
+### Common Workflows
+
+```sh
+# Preview only extraction without touching source files
+i18n-forge extract --dry-run
+
+# Re-translate existing keys and preview "previous" -> "new" diffs
+i18n-forge translate --targets es fr ar --force --dry-run
+
+# Remove stale target keys missing from source JSON (cleans empty parent objects)
+i18n-forge translate --prune --dry-run
+i18n-forge translate --prune
+
+# Check provider connectivity & model name without calling generation
+i18n-forge doctor --skip-translate
+
+# Override provider/model on the fly (overrides config file)
+i18n-forge translate --provider ollama --model qwen2.5:7b --targets de ja
+```
+
+### Command Flags Reference
 
 | Flag | Commands | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `-i, --include <globs...>` | `extract`, `run` | `src/**/*.{ts,tsx}` *(excludes tests/specs)* | Glob pattern(s) for source files. |
-| `-o, --locales-dir <dir>` | All | `src/locales` | Directory containing locale JSON files. |
-| `-s, --source <locale>` | All | `en` | Source locale code. |
-| `-t, --targets <locales...>` | `translate`, `run` | *(required)* | Target locale codes (e.g., `es fr ar de ja`). |
-| `-p, --provider <name>` | `translate`, `run` | `gemini` | LLM provider: `gemini`, `openai`, or `ollama`. |
-| `-m, --model <model>` | `translate`, `run` | Provider default | Override the default model ID. |
-| `--import-from <pkg>` | `extract`, `run` | `react-i18next` | Module specifier to import `useTranslation` from. |
-| `--batch-size <n>` | `translate` | `40` | Number of keys sent per LLM request. |
-| `-f, --force` | `translate`, `run` | `false` | Re-translate all source keys, overwriting existing target values. |
-| `--dry-run` | All | `false` | Preview extractions or translations without writing files. |
-
-### Allowlisted JSX Attributes
-
-By default, `extract` targets `JsxText` nodes and the following user-facing attributes:
-
-`title` · `alt` · `placeholder` · `aria-label` · `aria-description` · `aria-placeholder` · `label` · `helperText` · `tooltip` · `description`
+| `-i, --include <globs...>` | `init`, `extract`, `run` | `src/**/*.{ts,tsx}` (+ excludes tests) | Source file globs |
+| `-o, --locales-dir <dir>` | `init`, `extract`, `translate`, `run` | `src/locales` | Directory for locale JSON files |
+| `-s, --source <locale>` | all commands | `en` | Source locale code |
+| `-t, --targets <locales...>` | `init`, `translate`, `run` | — (`es fr` on `init`) | Target locale codes |
+| `--target <locale>` | `doctor` | first config target or `es` | Target locale for the 1-key check |
+| `-p, --provider <name>` | `init`, `doctor`, `translate`, `run` | `gemini` | `gemini`, `openai`, or `ollama` |
+| `-m, --model <model>` | `init`, `doctor`, `translate`, `run` | provider default | Override model ID |
+| `--base-url <url>` | `init`, `doctor`, `translate`, `run` | provider default | Custom OpenAI-compatible or Ollama URL |
+| `--batch-size <n>` | `init`, `translate`, `run` | `40` | Keys per LLM request |
+| `--import-from <pkg>` | `init`, `extract`, `run` | `react-i18next` | Hook package for `.tsx`/`.jsx` components |
+| `--t-import-from <pkg>` | `init`, `extract`, `run` | `i18next` | Standalone `t()` package for `.ts` files |
+| `-f, --force` | `init`, `translate`, `run` | `false` | Overwrite config (`init`) or re-translate all keys |
+| `--prune` | `translate`, `run` | `false` | Delete target keys missing from source JSON |
+| `--skip-translate` | `doctor` | `false` | Skip the live 1-key translation check |
+| `--dry-run` | `init`, `extract`, `translate`, `run` | `false` | Preview changes without writing files |
 
 ---
 
-## 🔌 Providers
+## Configuration
 
-| Provider | Environment Variable | Default Model | Transport & Notes |
+Every field in `i18n-forge.config.json` is optional and validated at load time:
+
+```json
+{
+  "include": ["src/**/*.{ts,tsx}", "!**/*.test.{ts,tsx}", "!**/*.spec.{ts,tsx}"],
+  "localesDir": "src/locales",
+  "sourceLocale": "en",
+  "targets": ["es", "fr", "ar"],
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "batchSize": 40,
+  "i18nImportFrom": "react-i18next",
+  "i18nTImportFrom": "i18next",
+  "force": false,
+  "prune": false,
+  "uiAttributes": [
+    "title",
+    "alt",
+    "placeholder",
+    "aria-label",
+    "aria-description",
+    "aria-placeholder",
+    "label",
+    "helperText",
+    "tooltip",
+    "description"
+  ],
+  "uiCallFunctions": [
+    "toast",
+    "toast.success",
+    "toast.error",
+    "toast.warning",
+    "toast.info",
+    "toast.loading",
+    "toast.message",
+    "alert",
+    "confirm",
+    "prompt"
+  ]
+}
+```
+
+### Precedence (Highest → Lowest)
+
+1. **CLI flags &amp; shell environment variables**
+2. **`i18n-forge.config.json` &amp; `.env`**
+3. **Built-in defaults**
+
+> Never store API keys in `i18n-forge.config.json`. Keep secrets in `.env` (gitignored) or your shell environment.
+
+---
+
+## Providers
+
+| Provider | Flag | Auth Env Var | Notes |
 | :--- | :--- | :--- | :--- |
-| **`gemini`** | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` | Sends key via `x-goog-api-key` header; JSON `responseMimeType`. |
-| **`openai`** | `OPENAI_API_KEY` | `gpt-4o-mini` | Uses `response_format: { type: "json_object" }`. |
-| **`ollama`** | `OLLAMA_HOST` *(optional)* | `llama3.1` | Fully local offline inference (`http://localhost:11434`). |
-
-> [!TIP]
-> All providers share a strict localization prompt that preserves keys, placeholders (`{{name}}`, `{0}`, `%s`), and HTML/JSX tags. If a model drops a key in a batch response, `i18n-forge` falls back to the existing translation or source value rather than writing `undefined`.
-
-> [!WARNING]
-> Never commit API keys or `.env` files to version control. Always pass keys via environment variables or ignored local `.env` files.
+| **Google Gemini** | `--provider gemini` *(default)* | `GEMINI_API_KEY` | Uses `x-goog-api-key` header and strict JSON-mode prompts (tested with `gemini-3.5-flash-lite`). |
+| **OpenAI &amp; Compatible** | `--provider openai` | `OPENAI_API_KEY` | Works with OpenAI or any compatible endpoint via `--base-url` / `baseUrl`. |
+| **Ollama (Local)** | `--provider ollama` | *None required* | Connects to `OLLAMA_HOST` or `http://localhost:11434` (override with `--base-url`). |
 
 ---
 
-## 🏗 Architecture
+## Project Structure
 
 ```text
 i18n-forge/
+├── .github/workflows/ci.yml      # Node 20 & 22 CI (typecheck, test, build, CLI check)
 ├── src/
-│   ├── cli.ts                  # Commander CLI (extract, translate, run)
-│   ├── config.ts               # Defaults & config interfaces
+│   ├── cli.ts                    # Commander CLI entry point
+│   ├── config.ts                 # Defaults, schema validation & precedence resolution
+│   ├── commands/
+│   │   ├── doctor.ts             # Provider health check & 1-key smoke translation
+│   │   └── init.ts               # Config file scaffolding
 │   ├── extractor/
-│   │   ├── ast-extractor.ts    # ts-morph AST walker & codemod engine
-│   │   └── key-generator.ts    # Deterministic, collision-safe key builder
+│   │   ├── ast-extractor.ts      # ts-morph AST scanner & code transformer
+│   │   └── key-generator.ts      # Deterministic namespace key generator
 │   ├── providers/
-│   │   ├── index.ts            # Provider factory
-│   │   ├── types.ts            # TranslationProvider contract
-│   │   ├── prompt.ts           # Shared i18n-safe prompt & JSON parser
-│   │   ├── gemini.ts           # Google Gemini REST provider
-│   │   ├── openai.ts           # OpenAI Chat Completions provider
-│   │   └── ollama.ts           # Local Ollama provider
+│   │   ├── gemini.ts             # Gemini REST provider
+│   │   ├── openai.ts             # OpenAI-compatible REST provider
+│   │   ├── ollama.ts             # Ollama local REST provider
+│   │   ├── prompt.ts             # Strict JSON translation prompt builder
+│   │   ├── index.ts              # Provider factory
+│   │   └── types.ts              # Provider interface
 │   ├── translator/
-│   │   └── translator.ts       # Strict source loading, diffing, batching & merging
+│   │   ├── translator.ts         # Incremental batch translation engine
+│   │   └── prune.ts              # Stale key cleanup
 │   └── utils/
-│       └── json.ts             # Read / write / flatten / unflatten helpers
-├── tests/
-│   ├── extract.test.ts         # Vitest AST extraction test suite
-│   └── fixtures/               # Input / expected TSX & JSON fixtures
-├── vitest.config.ts
-├── tsconfig.json
-├── package.json
-└── LICENSE
+│       ├── env.ts                # Zero-dependency .env parser & loader
+│       └── json.ts               # Nested <-> flat JSON helpers
+└── tests/
+    ├── config-and-env.test.ts
+    ├── doctor.test.ts
+    ├── extract.test.ts
+    ├── init-and-prune.test.ts
+    ├── interpolation-and-ts.test.ts
+    ├── translator.test.ts
+    └── fixtures/
 ```
 
 ---
 
-## 🧪 Development & Testing
+## Development
 
-| Script | Command | Description |
-| :--- | :--- | :--- |
-| Build | `npm run build` | Compile TypeScript (`src/` → `dist/`). |
-| Dev | `npm run dev -- <args>` | Run CLI directly via `tsx`. |
-| Typecheck | `npm run typecheck` | Run `tsc --noEmit` in strict mode. |
-| Test | `npm test` | Run Vitest AST fixture test suite. |
-| Watch | `npm run test:watch` | Run Vitest in watch mode. |
+```sh
+npm test              # Run Vitest unit & fixture test suites
+npm run typecheck     # Strict TypeScript check (tsc --noEmit)
+npm run build         # Compile ESM output to dist/
+npm pack --dry-run    # Inspect published tarball contents
+```
 
----
-
-## 🗺 Roadmap
-
-- [x] `ts-morph` AST extraction for `JsxText` & allowlisted `JsxAttribute` nodes
-- [x] Collision-safe namespaced key generation & idempotent re-runs
-- [x] Pluggable REST providers (Gemini, OpenAI, Ollama)
-- [x] Incremental diffing, batching, `--force`, `--dry-run` previews, and strict source validation
-- [x] Vitest AST fixture test suite
-- [ ] Template literal interpolation (`` `Hello, ${name}!` `` → `t('key', { name })`)
-- [ ] Non-JSX `.ts` extraction (toast messages, validation schemas, error copy)
-- [ ] `i18n-forge.config.json` and automatic `.env` loading
-- [ ] `doctor` command to validate keys & list available models
-- [ ] GitHub Actions CI workflow (build, typecheck, Vitest)
+> **Note for dynamic language switching:** Module-level `.ts` schemas (e.g., `export const schema = z.object(...)`) call `t(...)` at import time. If your app switches languages at runtime without reloading, wrap those schemas in a factory function `() => z.object(...)`.
 
 ---
 
-## 🤝 Contributing
+## Roadmap
 
-Contributions, issues, and feature requests are welcome!
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feat/your-feature`)
-3. Make sure `npm test`, `npm run typecheck`, and `npm run build` all pass
-4. Open a pull request
+- [x] AST extraction for JSX text &amp; allowlisted UI attributes
+- [x] Template literal interpolation (`` `Hello, ${name}!` `` → `t('key', { name })`)
+- [x] Non-JSX `.ts` extraction (toasts, dialogs, Zod/Yup/Valibot validation messages)
+- [x] Incremental batch translation (Gemini, OpenAI-compatible, Ollama) with `--force` &amp; `--dry-run`
+- [x] `i18n-forge.config.json` validation &amp; zero-dependency `.env` loading
+- [x] `init` command &amp; `--prune` stale key cleanup
+- [x] `doctor` provider health check command
+- [x] Vitest unit/fixture suites &amp; GitHub Actions CI (Node 20 &amp; 22)
+- [ ] Interpolation `{{placeholder}}` preservation validation during translation
+- [ ] Skip blank `KEY=` lines in `.env` &amp; offline `prune` without requiring an API key
 
 ---
 
-## 📄 License
+## License
 
-Distributed under the **MIT License**. See [`LICENSE`](./LICENSE) for more information.
+[MIT](./LICENSE)

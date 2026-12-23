@@ -2,6 +2,7 @@
 import path from "node:path";
 import { Command } from "commander";
 import pc from "picocolors";
+import { runDoctor } from "./commands/doctor.js";
 import { DEFAULT_INIT_TARGETS, scaffoldConfig } from "./commands/init.js";
 import {
   DEFAULT_CONFIG_FILE,
@@ -27,12 +28,14 @@ interface CliRawOptions {
   importFrom?: string;
   tImportFrom?: string;
   targets?: string[];
+  target?: string;
   provider?: string;
   model?: string;
   baseUrl?: string;
   batchSize?: string;
   force?: boolean;
   prune?: boolean;
+  skipTranslate?: boolean;
   dryRun?: boolean;
 }
 
@@ -65,6 +68,24 @@ program
   .option("--dry-run", "Preview generated config without writing file")
   .action(async (_opts, cmd: Command) => {
     await runInit(cmd.optsWithGlobals<CliRawOptions>());
+  });
+
+program
+  .command("doctor")
+  .description("Check active provider config, API key/connectivity, model availability, and a 1-key translation")
+  .option("-p, --provider <name>", "LLM provider: gemini | openai | ollama")
+  .option("-m, --model <model>", "Model to verify for the provider")
+  .option("--base-url <url>", "Custom API base URL (OpenAI-compatible / Ollama)")
+  .option("-s, --source <locale>", "Source locale code for the smoke translation")
+  .option("--target <locale>", "Target locale code for the 1-key smoke translation (default: first config target or es)")
+  .option("--skip-translate", "Skip the live 1-key translation check")
+  .action(async (_opts, cmd: Command) => {
+    const rawOpts = cmd.optsWithGlobals<CliRawOptions>();
+    const resolved = await prepareConfig(rawOpts);
+    await runDoctorCli(resolved, {
+      targetLocale: rawOpts.target,
+      skipTranslate: rawOpts.skipTranslate,
+    });
   });
 
 program
@@ -221,7 +242,49 @@ async function runInit(rawOpts: CliRawOptions): Promise<void> {
   } else {
     console.log(pc.dim("  1. Make sure Ollama is running locally (no API key required)"));
   }
-  console.log(pc.dim("  2. Run: i18n-forge run --dry-run"));
+  console.log(pc.dim("  2. Run: i18n-forge doctor"));
+  console.log(pc.dim("  3. Run: i18n-forge run --dry-run"));
+}
+
+async function runDoctorCli(
+  resolved: ResolvedConfig,
+  opts: { targetLocale?: string; skipTranslate?: boolean }
+): Promise<void> {
+  const targetLocale = opts.targetLocale ?? resolved.targets[0] ?? "es";
+  console.log();
+  console.log(
+    pc.cyan(
+      `Running doctor for provider "${resolved.provider}"${resolved.model ? ` (model: ${resolved.model})` : ""}`
+    )
+  );
+
+  const report = await runDoctor({
+    provider: resolved.provider,
+    model: resolved.model,
+    baseUrl: resolved.baseUrl,
+    sourceLocale: resolved.extract.sourceLocale,
+    targetLocale,
+    skipTranslate: opts.skipTranslate,
+  });
+
+  for (const check of report.checks) {
+    const badge =
+      check.status === "pass"
+        ? pc.green("✓")
+        : check.status === "warn"
+          ? pc.yellow("!")
+          : check.status === "skip"
+            ? pc.dim("–")
+            : pc.red("✗");
+    console.log(`  ${badge} ${pc.bold(check.name)}: ${check.detail}`);
+  }
+
+  console.log();
+  if (report.ok) {
+    console.log(pc.green("All required checks passed."));
+  } else {
+    throw new Error("Doctor found one or more failing checks.");
+  }
 }
 
 async function runExtract(resolved: ResolvedConfig): Promise<void> {
