@@ -1,178 +1,309 @@
-a" | undefined'.
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TranslationProvider } from "../src/providers/types.js";
+import { translateLocales } from "../src/translator/translator.js";
 
-177     provider: rawOpts.provider,
-        ~~~~~~~~
+function createMockProvider(
+  transform: (text: string, targetLocale: string, key: string) => string | undefined = (
+    text,
+    locale
+  ) => `[${locale}] ${text}`
+) {
+  const batches: Array<{
+    entries: Record<string, string>;
+    sourceLocale: string;
+    targetLocale: string;
+  }> = [];
 
-  src/config.ts:34:3
-    34   provider?: ProviderName;
-         ~~~~~~~~
-    The expected type comes from property 'provider' which is declaredhere on type 'ForgeFileConfig & { provider?: string | undefined; }'
+  const translateBatch = vi.fn(
+    async ({
+      entries,
+      sourceLocale,
+      targetLocale,
+    }: {
+      entries: Record<string, string>;
+      sourceLocale: string;
+      targetLocale: string;
+    }): Promise<Record<string, string>> => {
+      batches.push({ entries: { ...entries }, sourceLocale, targetLocale });
+      const out: Record<string, string> = {};
+      for (const [key, value] of Object.entries(entries)) {
+        const mapped = transform(value, targetLocale, key);
+        if (mapped !== undefined) {
+          out[key] = mapped;
+        }
+      }
+      return out;
+    }
+  );
 
+  const provider: TranslationProvider = {
+    name: "mock",
+    translateBatch,
+  };
 
-Found 1 error in src/cli.ts:177
-
-󰪢 3s 󰉋 → .../i18n-forge 󰜥 󰘬 main 
-    export function resolveConfig(
-          fileConfig: ForgeFileConfig,
-          cliOverrides: Omit<ForgeFileConfig, "provider"> & { provider?: string }
-      ): ResolvedConfig {demo/
-fish: Unexpected end of string, incomplete parameter expansion
-): ResolvedConfig {
-                  ^
-󰪢 3s 󰉋 → .../i18n-forge 󰜥 󰘬 main 
-    npm test; and npm run typecheck; and npm run build
-npm notice run i18n-forge@1.0.0 test
-npm notice run vitest run
-
- RUN  v5.1.2 /home/joe/Projects/i18n-forge
-
-
- ❯ tests/config-and-env.test.ts 0/7
- ✓ tests/config-and-env.test.ts (7 tests) 28ms
- ✓ tests/init-and-prune.test.ts (11 tests) 56ms
- ✓ tests/extract.test.ts (8 tests) 179ms
- ✓ tests/interpolation-and-ts.test.ts (5 tests) 233ms
-
- Test Files  4 passed (4)
-      Tests  31 passed (31)
-   Start at  11:18:04
-   Duration  814ms (import 51%, tests 35%, transform 12%, worker 2%)
-
-npm notice run i18n-forge@1.0.0 typecheck
-npm notice run tsc --noEmit
-npm notice run i18n-forge@1.0.0 build
-npm notice run tsc
-󰪢 4s 󰉋 → .../i18n-forge 󰜥 󰘬 main 
-    git status
-
-      git add src/commands/init.ts src/translator/prune.ts src/config.ts src/cli.ts tests/init-and-prune.test.ts
-      git commit -m "feat: add init command and --prune flag for stale locale keys"
-      git push
-On branch main
-Your branch is up to date with 'origin/main'.
-
-Changes not staged for commit:
-  (use "git add <file>..." to update what will be committed)
-  (use "git restore <file>..." to discard changes in working directory)
-        modified:   src/cli.ts
-        modified:   src/config.ts
-
-Untracked files:
-  (use "git add <file>..." to include in what will be committed)
-        src/commands/
-        src/translator/prune.ts
-        tests/init-and-prune.test.ts
-
-no changes added to commit (use "git add" and/or "git commit -a")
-[main 8166fa6] feat: add init command and --prune flag for stale locale keys
- 5 files changed, 640 insertions(+), 1 deletion(-)
- create mode 100644 src/commands/init.ts
- create mode 100644 src/translator/prune.ts
- create mode 100644 tests/init-and-prune.test.ts
-Enumerating objects: 17, done.
-Counting objects: 100% (17/17), done.
-Delta compression using up to 8 threads
-Compressing objects: 100% (10/10), done.
-Writing objects: 100% (11/11), 6.24 KiB | 6.24 MiB/s, done.
-Total 11 (delta 4), reused 0 (delta 0), pack-reused 0 (from 0)
-remote: Resolving deltas: 100% (4/4), completed with 4 local objects.
-To https://github.com/Yossof0/i18n-forge
-   6df2d4a..8166fa6  main -> main
-󰪢 2s 󰉋 → .../i18n-forge 󰜥 󰘬 main 
-    set TMP_DIR (mktemp -d)
-
-      # --- Test `init` ---
-      # 1. Dry-run preview (should not create the file)
-      node dist/cli.js init --config $TMP_DIR/i18n-forge.config.json --dry-run
-
-      # 2. Create default config
-      node dist/cli.js init --config $TMP_DIR/i18n-forge.config.json
-
-      # 3. Verify overwrite protection (expected: "already exists" error)
-      node dist/cli.js init --config $TMP_DIR/i18n-forge.config.json
-
-      # 4. Overwrite with --force and custom flags
-      node dist/cli.js init --config $TMP_DIR/i18n-forge.config.json --provider ollama --targets de ja --force
-      cat $TMP_DIR/i18n-forge.config.json
-
-      # --- Test `translate --prune` ---
-      mkdir -p $TMP_DIR/locales
-      printf '{\n  "common": { "save": "Save" }\n}\n' > $TMP_DIR/locales/en.json
-      printf '{\n  "common": { "save": "Guardar", "old_label": "Viejo" },\n  "legacy": { "banner": "Obsoleto" }\n}\n' > $TMP_DIR/locales/es.json
-
-      # 5. Preview stale key removal (es.json stays unchanged)
-      node dist/cli.js translate --locales-dir $TMP_DIR/locales --source en --targets es --prune --dry-run
-
-      # 6. Apply prune — only common.save should remain and the empty legacy object disappears
-      node dist/cli.js translate --locales-dir $TMP_DIR/locales --source en --targets es --prune
-      cat $TMP_DIR/locales/es.json
-
-      # Clean up temp files
-      rm -rf $TMP_DIR
-[dry-run] Would create /tmp/tmp.Hcy14V3cz6/i18n-forge.config.json:
-{
-  "include": [
-    "src/**/*.{ts,tsx}",
-    "!**/*.test.{ts,tsx}",
-    "!**/*.spec.{ts,tsx}"
-  ],
-  "localesDir": "src/locales",
-  "sourceLocale": "en",
-  "targets": [
-    "es",
-    "fr"
-  ],
-  "provider": "gemini",
-  "batchSize": 40,
-  "i18nImportFrom": "react-i18next",
-  "i18nTImportFrom": "i18next"
+  return { provider, translateBatch, batches };
 }
-✓ Created /tmp/tmp.Hcy14V3cz6/i18n-forge.config.json
 
-Next steps:
-  1. Add GEMINI_API_KEY=... to .env (or export it in your shell)
-  2. Run: i18n-forge run --dry-run
-Error: Config file already exists: /tmp/tmp.Hcy14V3cz6/i18n-forge.config.json. Pass --force to overwrite.
-✓ Overwrote /tmp/tmp.Hcy14V3cz6/i18n-forge.config.json
-
-Next steps:
-  1. Make sure Ollama is running locally (no API key required)
-  2. Run: i18n-forge run --dry-run
-{
-  "include": [
-    "src/**/*.{ts,tsx}",
-    "!**/*.test.{ts,tsx}",
-    "!**/*.spec.{ts,tsx}"
-  ],
-  "localesDir": "src/locales",
-  "sourceLocale": "en",
-  "targets": [
-    "de",
-    "ja"
-  ],
-  "provider": "ollama",
-  "batchSize": 40,
-  "i18nImportFrom": "react-i18next",
-  "i18nTImportFrom": "i18next"
+async function readJson(filePath: string): Promise<Record<string, unknown>> {
+  return JSON.parse(await fs.readFile(filePath, "utf-8")) as Record<string, unknown>;
 }
-Loaded env: .env (1 loaded, 0 kept from shell)
-Loaded config: i18n-forge.config.json
 
-Translating via gemini -> [es]
-[dry-run] es: would translate 0, 1 already up-to-date
-[dry-run] es: would prune 2 stale key(s)
-    - common.old_label: "Viejo"
-    - legacy.banner: "Obsoleto"
-Loaded env: .env (1 loaded, 0 kept from shell)
-Loaded config: i18n-forge.config.json
+describe("translateLocales", () => {
+  let tempDir: string;
 
-Translating via gemini -> [es]
-✓ es: 0 translated, 1 already up-to-date
-✓ es: pruned 2 stale key(s)
-    - common.old_label: "Viejo"
-    - legacy.banner: "Obsoleto"
-{
-  "common": {
-    "save": "Guardar"
-  }
-}
+  beforeEach(async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "i18n-forge-translate-"));
+  });
+
+  afterEach(async () => {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  });
+
+  it("throws when the source locale file does not exist", async () => {
+    const { provider } = createMockProvider();
+
+    await expect(
+      translateLocales({
+        localesDir: tempDir,
+        sourceLocale: "en",
+        targetLocales: ["es"],
+        provider,
+        batchSize: 10,
+      })
+    ).rejects.toThrow();
+  });
+
+  it("translates a missing target locale into nested JSON and reports progress", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({
+        auth: { login: "Sign in", title: "Welcome" },
+        common: { save: "Save" },
+      }),
+      "utf-8"
+    );
+
+    const { provider, translateBatch } = createMockProvider();
+    const progress: Array<[string, number, number]> = [];
+
+    const results = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      provider,
+      batchSize: 40,
+      onProgress: (locale, done, total) => progress.push([locale, done, total]),
+    });
+
+    expect(translateBatch).toHaveBeenCalledTimes(1);
+    expect(progress).toEqual([["es", 3, 3]]);
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      locale: "es",
+      translatedCount: 3,
+      skippedCount: 0,
+    });
+
+    const esJson = await readJson(path.join(tempDir, "es.json"));
+    expect(esJson).toEqual({
+      auth: { login: "[es] Sign in", title: "[es] Welcome" },
+      common: { save: "[es] Save" },
+    });
+  });
+
+  it("only translates missing keys incrementally and skips provider when up-to-date", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({
+        common: { save: "Save", cancel: "Cancel" },
+      }),
+      "utf-8"
+    );
+    await fs.writeFile(
+      path.join(tempDir, "es.json"),
+      JSON.stringify({
+        common: { save: "Guardar" },
+      }),
+      "utf-8"
+    );
+
+    const { provider, batches, translateBatch } = createMockProvider();
+
+    const first = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      provider,
+      batchSize: 40,
+    });
+
+    expect(batches).toHaveLength(1);
+    expect(batches[0].entries).toEqual({ "common.cancel": "Cancel" });
+    expect(first[0]).toMatchObject({
+      locale: "es",
+      translatedCount: 1,
+      skippedCount: 1,
+    });
+
+    const esJson = await readJson(path.join(tempDir, "es.json"));
+    expect(esJson).toEqual({
+      common: { save: "Guardar", cancel: "[es] Cancel" },
+    });
+
+    translateBatch.mockClear();
+    const second = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      provider,
+      batchSize: 40,
+    });
+
+    expect(translateBatch).not.toHaveBeenCalled();
+    expect(second[0]).toMatchObject({
+      locale: "es",
+      translatedCount: 0,
+      skippedCount: 2,
+    });
+  });
+
+  it("re-translates existing keys when force is true and records previous values", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({
+        greeting: "Hello",
+        farewell: "Goodbye",
+      }),
+      "utf-8"
+    );
+    await fs.writeFile(
+      path.join(tempDir, "es.json"),
+      JSON.stringify({
+        greeting: "Hola",
+      }),
+      "utf-8"
+    );
+
+    const { provider, batches } = createMockProvider((text) =>
+      text === "Hello" ? "Hola nuevo" : "Adiós"
+    );
+
+    const results = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      provider,
+      batchSize: 40,
+      force: true,
+    });
+
+    expect(batches).toHaveLength(1);
+    expect(Object.keys(batches[0].entries).sort()).toEqual(["farewell", "greeting"]);
+    expect(results[0]).toMatchObject({
+      locale: "es",
+      translatedCount: 2,
+      skippedCount: 0,
+    });
+    expect(results[0].previews).toEqual([]);
+    const esJson = await readJson(path.join(tempDir, "es.json"));
+    expect(esJson).toEqual({
+      greeting: "Hola nuevo",
+      farewell: "Adiós",
+    });
+  });
+
+  it("splits translations into chunks according to batchSize", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({
+        k1: "One",
+        k2: "Two",
+        k3: "Three",
+        k4: "Four",
+        k5: "Five",
+      }),
+      "utf-8"
+    );
+
+    const { provider, batches } = createMockProvider();
+    const progress: number[] = [];
+
+    await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["fr"],
+      provider,
+      batchSize: 2,
+      onProgress: (_locale, done) => progress.push(done),
+    });
+
+    expect(batches.map((b) => Object.keys(b.entries).length)).toEqual([2, 2, 1]);
+    expect(progress).toEqual([2, 4, 5]);
+  });
+
+  it("previews translations in dryRun without creating or modifying target files", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({ home: { title: "Home" } }),
+      "utf-8"
+    );
+    const existingFr = JSON.stringify({ home: { title: "Ancien" } }, null, 2);
+    const frPath = path.join(tempDir, "fr.json");
+    await fs.writeFile(frPath, existingFr, "utf-8");
+
+    const { provider } = createMockProvider();
+
+    const results = await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es", "fr"],
+      provider,
+      batchSize: 40,
+      force: true,
+      dryRun: true,
+    });
+
+    expect(results.map((r) => r.locale)).toEqual(["es", "fr"]);
+    expect(results[0].previews).toEqual([
+      { key: "home.title", source: "Home", translated: "[es] Home" },
+    ]);
+    expect(results[1].previews).toEqual([
+      {
+        key: "home.title",
+        source: "Home",
+        previous: "Ancien",
+        translated: "[fr] Home",
+      },
+    ]);
+
+    await expect(fs.access(path.join(tempDir, "es.json"))).rejects.toThrow();
+    expect(await fs.readFile(frPath, "utf-8")).toBe(existingFr);
+  });
+
+  it("handles keys dropped by the provider without crashing", async () => {
+    await fs.writeFile(
+      path.join(tempDir, "en.json"),
+      JSON.stringify({ kept: "Keep me", dropped: "Fallback me" }),
+      "utf-8"
+    );
+
+    const { provider } = createMockProvider((text, _locale, key) =>
+      key === "dropped" ? undefined : `[es] ${text}`
+    );
+
+    await translateLocales({
+      localesDir: tempDir,
+      sourceLocale: "en",
+      targetLocales: ["es"],
+      provider,
+      batchSize: 40,
+    });
+
+    const esJson = await readJson(path.join(tempDir, "es.json"));
+    expect(esJson.kept).toBe("[es] Keep me");
+    expect(esJson.dropped).toBe("Fallback me");
+  });
+});

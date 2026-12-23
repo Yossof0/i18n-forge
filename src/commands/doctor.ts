@@ -360,11 +360,11 @@ export async function runDoctor(options: DoctorOptions): Promise<DoctorReport> {
         baseUrl: options.baseUrl,
       });
       // verify method name/params against src/providers/types.ts
-      const translated = await provider.translateBatch(
-        { [SAMPLE_KEY]: SAMPLE_TEXT },
+      const translated = await provider.translateBatch({
+        entries: { [SAMPLE_KEY]: SAMPLE_TEXT },
         sourceLocale,
-        targetLocale
-      );
+        targetLocale,
+      });
       const output = translated[SAMPLE_KEY];
       if (typeof output === "string" && output.trim().length > 0) {
         checks.push({

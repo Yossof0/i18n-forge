@@ -13,7 +13,11 @@ function jsonResponse(body: unknown, status = 200, statusText = "OK"): Response 
 }
 
 function makeProvider(
-  impl: (entries: Record<string, string>) => Promise<Record<string, string>> = async () => ({
+  impl: (req: {
+    entries: Record<string, string>;
+    sourceLocale: string;
+    targetLocale: string;
+  }) => Promise<Record<string, string>> = async () => ({
     "doctor.ping": "Hola",
   })
 ): () => TranslationProvider {
