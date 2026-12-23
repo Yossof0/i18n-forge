@@ -29,6 +29,8 @@
   <a href="#configuration">Configuration</a> &nbsp;·&nbsp;
   <a href="#providers">Providers</a> &nbsp;·&nbsp;
   <a href="#roadmap">Roadmap</a>
+  &nbsp;·&nbsp;
+  <a href="#contributing">Contributing</a>
 </p>
 
 </div>
@@ -367,6 +369,40 @@ npm pack --dry-run    # Inspect published tarball contents
 
 ---
 
+## Contributing
+
+Contributions, bug reports, and feature ideas are welcome.
+
+1. **Open an issue first** for larger features or AST behavior changes so we can align on the approach.
+2. **Fork & create a branch** from `main`:
+   ```sh
+   git checkout -b feat/your-feature-name
+   ```
+3. **Make your changes** and add or update Vitest coverage under `tests/` (fixtures live in `tests/fixtures/`).
+4. **Run the same checks as CI** before opening a PR:
+   ```sh
+   npm test
+   npm run typecheck
+   npm run build
+   ```
+5. **Commit with a clear message** (e.g., `feat:`, `fix:`, `docs:`, `test:`) and open a Pull Request against `main`.
+
+Found a bug or an edge case the extractor missed? [Open an issue](https://github.com/Yossof0/i18n-forge/issues) with a minimal `.ts`/`.tsx` snippet showing the input and expected output.
+
+---
+
 ## License
 
-[MIT](./LICENSE)
+This project is open-source and released under the **[MIT License](./LICENSE)**.
+
+You are free to use, copy, modify, merge, publish, distribute, sublicense, and sell copies of the software — including in commercial projects — as long as the original copyright notice and permission notice remain included. Software is provided **"as is"**, without warranty of any kind.
+
+> **Copyright © 2026 [Youssef Abdelwahed](https://github.com/Yossof0)**  
+> See the full text in [`LICENSE`](./LICENSE).
+
+---
+
+<div align="center">
+  <p>Created &amp; maintained by <strong><a href="https://github.com/Yossof0">Youssef Abdelwahed</a></strong> (@Yossof0)</p>
+  <p><sub>If <code>i18n-forge</code> saves you time, consider starring the repository on GitHub.</sub></p>
+</div>
