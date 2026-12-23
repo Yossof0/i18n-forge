@@ -1,0 +1,11 @@
+{
+  "include": ["src/**/*.{ts,tsx}", "!**/*.test.{ts,tsx}", "!**/*.spec.{ts,tsx}"],
+  "localesDir": "src/locales",
+  "sourceLocale": "en",
+  "targets": ["es", "fr", "ar"],
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "batchSize": 40,
+  "i18nImportFrom": "react-i18next",
+  "i18nTImportFrom": "i18next"
+}

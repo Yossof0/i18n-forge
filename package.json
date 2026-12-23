@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "license":"MIT",
+  "files": ["dist"],
   "bin": {
     "i18n-forge": "./dist/cli.js"
   },
