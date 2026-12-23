@@ -471,6 +471,6 @@ If `i18n-forge` saved you from hunting down hardcoded strings or translating JSO
     <img src="https://img.shields.io/badge/Share%20Feedback-Open%20an%20Issue-38bdf8?style=for-the-badge&logo=github&logoColor=white&labelColor=0f172a" alt="Open an Issue" />
   </a>
   <br /><br />
-  <p>Made with ❤️ by <strong><a href="https://github.com/YoussefAbdelwahed"></a><a href="https://github.com/Yossof0">Youssef Abdelwahed</a></strong> (@Yossof0)</p>
+  <p>Made with ❤️ by <strong><a href="https://github.com/Yossof0">Youssef Abdelwahed</a></strong> (@Yossof0)</p>
   <p><sub>⭐ Like it? Star it. &nbsp;·&nbsp; 🛠️ Need a feature? Open an issue. &nbsp;·&nbsp; 🔀 Found an edge case? PRs are always welcome!</sub></p>
 </div>
